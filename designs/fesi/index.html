@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FESI Lab: segnali, frequenze, immagini</title>
+    <meta name="description" content="Campionamento, trasformata di Fourier, convoluzione e filtri, da provare con le mani: tre moduli interattivi e due laboratori." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="fesi-lab" id="lab">
+      <header class="fesi-lab-bar">
+        <a class="fesi-lab-brand" href="#inizio">FESI Lab</a>
+        <nav class="fesi-lab-nav" aria-label="Sezioni">
+          <a href="#campionamento">Campionamento</a>
+          <a href="#fourier">Fourier</a>
+          <a href="#convoluzione">Convoluzione</a>
+          <a href="#formule">Laboratorio A</a>
+          <a href="#immagini">Laboratorio B</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="fesi-lab-hero" id="inizio" aria-labelledby="h-hero">
+          <div class="fesi-lab-hero-stage">
+            <canvas id="heroCanvas" role="img" aria-label="Un segnale scomposto nelle sue sinusoidi: girando la scena, la vista nel tempo diventa lo spettro."></canvas>
+            <div class="fesi-lab-hero-copy">
+              <h1 id="h-hero">Lo stesso segnale, visto di lato.</h1>
+              <p>Di fronte vedi il tempo. Di fianco vedi le frequenze. Trascina la scena o scorri per girarla: la trasformata di Fourier è questo cambio di posizione.</p>
+            </div>
+            <div class="fesi-lab-hero-scale" aria-hidden="true">
+              <span class="is-time">tempo</span><i><b id="heroNeedle"></b></i><span class="is-freq">frequenza</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="fesi-lab-key" aria-labelledby="h-key">
+          <h2 id="h-key">Tre colori, sempre gli stessi</h2>
+          <ul>
+            <li class="is-time"><b>Tempo e spazio</b><span data-tex="x(t),\; x[n],\; f(x,y)"></span></li>
+            <li class="is-freq"><b>Frequenza, modulo</b><span data-tex="|X(f)|,\; |F(u,v)|"></span></li>
+            <li class="is-phase"><b>Fase e filtri</b><span data-tex="\angle X(f),\; H(f),\; h(t)"></span></li>
+          </ul>
+          <p class="fesi-lab-note">Il contenuto segue le slide del corso. Lì la frequenza si chiama <span data-tex="\omega"></span> ma è in hertz, il periodo di campionamento è <span data-tex="\tau"></span> e l'unità immaginaria è <span data-tex="j"></span>. Qui uso <span data-tex="f"></span> per la frequenza, <span data-tex="T_s=\tau"></span> e <span data-tex="f_s=1/\tau"></span>. <em class="fesi-lab-extra">Oltre le slide</em> segna ciò che nel materiale del corso non c'è.</p>
+        </section>
+
+        <!-- ============ 1 ============ -->
+        <section class="fesi-lab-module" id="campionamento" aria-labelledby="h-camp">
+          <div class="fesi-lab-text">
+            <h2 id="h-camp">Dal segnale continuo al discreto</h2>
+            <p class="fesi-lab-lead">Campionare vuol dire guardare un'onda a intervalli regolari e dimenticare il resto. Quanto spesso bisogna guardare per non perdere niente?</p>
+            <div class="fesi-lab-tex" data-tex="{\color{#00f0ff}x[n]=x(nT_s)},\qquad f_s=\frac{1}{T_s}"></div>
+
+            <div class="fesi-lab-controls" data-controls="sampling">
+              <label>Frequenza di campionamento <output id="fsOut"></output>
+                <input type="range" id="fs" min="2" max="40" step="0.1" value="30" /></label>
+              <label>Frequenza del segnale <output id="fmOut"></output>
+                <input type="range" id="fm" min="1" max="12" step="0.5" value="5" class="is-freq" /></label>
+              <p class="fesi-lab-verdict" id="sampVerdict" role="status"></p>
+            </div>
+
+            <article class="fesi-lab-step" data-step="fs:30,fm:5">
+              <h3>Molti campioni, nessun dubbio</h3>
+              <p>Con sei campioni per periodo l'onda bianca, ricostruita dai soli punti, cade esattamente su quella ciano. Nello spettro campionare crea copie di <span data-tex="X(f)"></span> a distanza <span data-tex="f_s"></span>: qui sono lontane e il filtro di ricostruzione ne isola una.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="fs:10,fm:5">
+              <h3>Esattamente il doppio</h3>
+              <p>A <span data-tex="f_s=2f_{max}"></span> le copie si toccano. Su questo seno ogni campione cade su uno zero e la ricostruzione è una riga piatta. Per questo la condizione sicura è stretta.</p>
+              <p class="fesi-lab-warn">La slide dice «almeno il doppio», ma la formula accanto è <span data-tex="\tfrac1\tau>2\,\omega_{MAX}"></span>. Vale la formula.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="fs:6.2,fm:5">
+              <h3>Troppo pochi: l'onda mente</h3>
+              <p>Sotto la soglia le copie si sovrappongono e nella banda centrale entra una riga che viene dalla copia vicina. Gli stessi campioni sono compatibili con un'onda più lenta, e la ricostruzione sceglie quella. Dai soli campioni non c'è modo di accorgersene.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+
+            <details class="fesi-lab-proof">
+              <summary>Perché nascono le copie</summary>
+              <p>Il campionamento è il prodotto per un treno di impulsi:</p>
+              <div data-tex="f_s(t)=f(t)\sum_{n=-\infty}^{+\infty}\delta(t-n\tau)" data-block></div>
+              <p>Il treno è periodico di periodo <span data-tex="\tau"></span>, quindi ha una serie di Fourier. I suoi coefficienti valgono tutti <span data-tex="1/\tau"></span>, perché in un periodo cade una sola delta:</p>
+              <div data-tex="\sum_n\delta(t-n\tau)=\frac1\tau\sum_n e^{\,j\frac{2\pi n}{\tau}t}" data-block></div>
+              <p>Moltiplicare per un esponenziale sposta lo spettro, quindi:</p>
+              <div data-tex="{\color{#ff9e00}F_s(\omega)=\frac1\tau\sum_{n=-\infty}^{+\infty}F\!\left(\omega-\frac n\tau\right)}" data-block></div>
+              <p>Periodo <span data-tex="\tau"></span> nel tempo, periodo <span data-tex="1/\tau"></span> in frequenza: più i campioni sono fitti, più le copie sono distanti.</p>
+              <p class="fesi-lab-warn">Attenzione al segno. Con il nucleo <span data-tex="e^{-j2\pi\omega t}"></span> si ha <span data-tex="e^{+j2\pi\omega_0t}f(t)\Rightarrow F(\omega-\omega_0)"></span>. La slide sulla modulazione scrive l'esponente con il meno, ma la derivazione qui sopra usa il segno giusto.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Teorema del campionamento e ricostruzione</summary>
+              <p>Un segnale è a banda limitata se <span data-tex="F(\omega)=0"></span> per <span data-tex="|\omega|>\omega_{MAX}"></span>. Se <span data-tex="1/\tau>2\omega_{MAX}"></span> le copie non si toccano, e un filtro passa-basso ideale di altezza <span data-tex="\tau"></span> restituisce la copia centrale intatta: <span data-tex="F(\omega)=H(\omega)F_s(\omega)"></span>.</p>
+              <p><em class="fesi-lab-extra">Oltre le slide</em> Nel tempo lo stesso filtro è una somma di sinc, e la frequenza fantasma si calcola:</p>
+              <div data-tex="x(t)=\sum_n x[n]\,\mathrm{sinc}\!\left(\frac{t-nT_s}{T_s}\right)" data-block></div>
+              <div data-tex="f_{alias}=f-f_s\,\mathrm{round}\!\left(\frac{f}{f_s}\right)" data-block></div>
+              <p>Per evitarlo si filtra prima di campionare: l'aliasing non si toglie dopo.</p>
+            </details>
+          </div>
+          <div class="fesi-lab-visual">
+            <figure class="fesi-lab-plot" style="--h: 1.15">
+              <figcaption><span class="is-time">onda continua e campioni</span><span class="is-white">ricostruzione</span></figcaption>
+              <canvas id="sampTime" role="img" aria-label="Onda continua, campioni e onda ricostruita"></canvas>
+            </figure>
+            <figure class="fesi-lab-plot">
+              <figcaption><span class="is-freq">spettro dei campioni</span><span class="is-phase">filtro di ricostruzione</span></figcaption>
+              <canvas id="sampFreq" role="img" aria-label="Copie dello spettro a distanza f s"></canvas>
+            </figure>
+          </div>
+        </section>
+
+        <!-- ============ 2a ============ -->
+        <section class="fesi-lab-module" id="fourier" aria-labelledby="h-wind">
+          <div class="fesi-lab-text">
+            <h2 id="h-wind">Avvolgere un segnale per ascoltarlo</h2>
+            <p class="fesi-lab-lead">Prendi il segnale e arrotolalo attorno all'origine del piano complesso. Cambia la velocità di avvolgimento e guarda il centro di massa.</p>
+            <div class="fesi-lab-tex" data-tex="{\color{#ff9e00}G(f)}=\int_{-\infty}^{\infty}{\color{#00f0ff}g(t)}\,e^{-j2\pi ft}\,dt"></div>
+
+            <div class="fesi-lab-controls">
+              <div class="fesi-lab-seg" role="group" aria-label="Segnale" id="windSig">
+                <button type="button" data-v="uno" aria-pressed="false">una nota</button>
+                <button type="button" data-v="due" aria-pressed="true">due note</button>
+                <button type="button" data-v="fase" aria-pressed="false">nota sfasata</button>
+              </div>
+              <label>Frequenza di avvolgimento <output id="wfOut"></output>
+                <input type="range" id="wf" min="0" max="8" step="0.01" value="0.4" class="is-freq" /></label>
+              <button type="button" class="fesi-lab-btn" id="windPlay">Fai scorrere la frequenza</button>
+              <p class="fesi-lab-verdict" id="windVerdict"></p>
+            </div>
+
+            <article class="fesi-lab-step" data-step="wf:1.2">
+              <h3>Frequenza sbagliata: tutto si annulla</h3>
+              <p>I tratti alti e bassi finiscono sparsi in ogni direzione. La media dei punti resta vicina all'origine.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="wf:3">
+              <h3>Frequenza giusta: il peso va da una parte</h3>
+              <p>A 3 giri al secondo tutte le creste cadono dallo stesso lato. Il centro di massa schizza fuori, e la sua distanza dall'origine è il modulo. L'angolo è la fase.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="wf:5">
+              <h3>La seconda nota</h3>
+              <p>A 5 Hz succede di nuovo, più piano, perché quella nota è più debole. La curva ambra registra la distanza per ogni frequenza: è lo spettro.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+
+            <details class="fesi-lab-proof">
+              <summary>Trasformata, inversa, modulo e fase</summary>
+              <div data-tex="\mathcal F\{f(t)\}=\int_{-\infty}^{\infty}f(t)e^{-j2\pi\omega t}dt=F(\omega)" data-block></div>
+              <div data-tex="f(t)=\int_{-\infty}^{\infty}F(\omega)e^{\,j2\pi\omega t}d\omega" data-block></div>
+              <div data-tex="|F|=\sqrt{R^2+I^2},\qquad \phi=\tan^{-1}\frac{I}{R},\qquad P=|F|^2" data-block></div>
+              <p>Se <span data-tex="f(t)"></span> è reale, la parte reale di <span data-tex="F"></span> è pari e quella immaginaria è dispari. Se è reale e pari, <span data-tex="F"></span> è reale e pari: una parte immaginaria dell'ordine di <span data-tex="10^{-12}"></span> è solo rumore di calcolo.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Esempio svolto: il rettangolo e la sinc</summary>
+              <p>Un impulso alto <span data-tex="A"></span> e largo <span data-tex="W"></span>, centrato in zero:</p>
+              <div data-tex="\begin{aligned}F(\omega)&=\int_{-W/2}^{W/2}A\,e^{-j2\pi\omega t}dt\\&=\frac{-A}{j2\pi\omega}\left[e^{-j\pi\omega W}-e^{\,j\pi\omega W}\right]\\&=AW\,\frac{\sin(\pi\omega W)}{\pi\omega W}\end{aligned}" data-block></div>
+              <p>Gli zeri stanno a multipli di <span data-tex="1/W"></span>: più l'impulso è stretto, più lo spettro è largo. Al limite una delta contiene tutte le frequenze allo stesso modo, <span data-tex="\mathcal F\{\delta(t)\}=1"></span>.</p>
+              <p>Qui i 4 secondi osservati sono un rettangolo, quindi ogni picco ambra ha la forma di una sinc e i piccoli lobi attorno sono veri.</p>
+            </details>
+          </div>
+          <div class="fesi-lab-visual">
+            <figure class="fesi-lab-plot" style="--h: .62">
+              <figcaption><span class="is-time">g(t)</span><span class="is-dim">un giro completo tra due righe</span></figcaption>
+              <canvas id="windTime" role="img" aria-label="Segnale nel tempo con i giri di avvolgimento"></canvas>
+            </figure>
+            <figure class="fesi-lab-plot" style="--h: 1.5">
+              <figcaption><span class="is-time">avvolgimento sul piano complesso</span><span class="is-phase">centro di massa</span></figcaption>
+              <canvas id="windPlane" role="img" aria-label="Segnale avvolto attorno all'origine"></canvas>
+            </figure>
+            <figure class="fesi-lab-plot" style="--h: .72">
+              <figcaption><span class="is-freq">|G(f)|</span><span class="is-dim">trascina per scegliere f</span></figcaption>
+              <canvas id="windSpec" role="img" aria-label="Distanza del centro di massa per ogni frequenza"></canvas>
+            </figure>
+          </div>
+        </section>
+
+        <!-- ============ 2b ============ -->
+        <section class="fesi-lab-module is-flip" id="armoniche" aria-labelledby="h-arm">
+          <div class="fesi-lab-text">
+            <h2 id="h-arm">Costruire uno spigolo con le curve</h2>
+            <p class="fesi-lab-lead">Un segnale periodico è una somma pesata di seni e coseni. Anche uno che di curvo non ha niente.</p>
+            <div class="fesi-lab-tex" data-tex="f(t)=\sum_{k=-\infty}^{\infty}{\color{#ff9e00}c_k}\,e^{\,j\frac{2\pi}{T}kt},\qquad {\color{#ff9e00}c_k}=\frac1T\int_{-T/2}^{T/2}f(t)e^{-j\frac{2\pi}{T}kt}dt"></div>
+
+            <div class="fesi-lab-controls">
+              <div class="fesi-lab-seg" role="group" aria-label="Forma d'onda" id="harmWave">
+                <button type="button" data-v="square" aria-pressed="true">quadra</button>
+                <button type="button" data-v="saw" aria-pressed="false">dente di sega</button>
+                <button type="button" data-v="tri" aria-pressed="false">triangolo</button>
+              </div>
+              <label>Armoniche sommate <output id="hkOut"></output>
+                <input type="range" id="hk" min="1" max="99" step="1" value="1" class="is-freq" /></label>
+              <p class="fesi-lab-verdict" id="harmVerdict"></p>
+            </div>
+
+            <article class="fesi-lab-step" data-step="hk:1,wave:square">
+              <h3>Una sola sinusoide</h3>
+              <p>La fondamentale ha già il periodo giusto. Le manca tutto il resto.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="hk:9,wave:square">
+              <h3>Solo le dispari</h3>
+              <p>Nell'onda quadra le armoniche pari hanno peso zero e le dispari calano come <span data-tex="1/k"></span>. La fase è la stessa per tutte, <span data-tex="-90^\circ"></span>: sono tutti seni.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="hk:75,wave:square">
+              <h3>Il 9% che non se ne va</h3>
+              <p>Aggiungendo termini la sovraelongazione accanto al salto si stringe, ma non si abbassa: resta circa il 9% del salto. È il fenomeno di Gibbs, lo stesso che nelle immagini chiameremo ringing.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+
+            <details class="fesi-lab-proof">
+              <summary>I coefficienti dell'onda quadra</summary>
+              <p><em class="fesi-lab-extra">Oltre le slide</em> Le slide danno la formula di <span data-tex="c_k"></span>; ecco il conto per un'onda che vale <span data-tex="+1"></span> su mezzo periodo e <span data-tex="-1"></span> sull'altro:</p>
+              <div data-tex="\begin{aligned}c_k&=\frac1T\left[\int_0^{T/2}e^{-j\frac{2\pi}Tkt}dt-\int_{-T/2}^0e^{-j\frac{2\pi}Tkt}dt\right]\\&=\frac{1-\cos(\pi k)}{j\pi k}=\begin{cases}\dfrac{2}{j\pi k}&k\text{ dispari}\\[1ex]0&k\text{ pari}\end{cases}\end{aligned}" data-block></div>
+              <p>Sommando <span data-tex="c_k"></span> e <span data-tex="c_{-k}"></span> con Eulero, <span data-tex="e^{j\theta}=\cos\theta+j\sin\theta"></span>:</p>
+              <div data-tex="f(t)=\frac4\pi\left(\sin\tfrac{2\pi t}{T}+\tfrac13\sin\tfrac{6\pi t}{T}+\tfrac15\sin\tfrac{10\pi t}{T}+\dots\right)" data-block></div>
+            </details>
+          </div>
+          <div class="fesi-lab-visual">
+            <figure class="fesi-lab-plot" style="--h: 1.45">
+              <figcaption><span class="is-time">somma parziale</span><span class="is-dim">onda ideale e singole armoniche</span></figcaption>
+              <canvas id="harmTime" role="img" aria-label="Somma delle armoniche e onda ideale"></canvas>
+            </figure>
+            <div class="fesi-lab-pair">
+              <figure class="fesi-lab-plot" style="--h: .95">
+                <figcaption><span class="is-freq">|c<sub>k</sub>|</span><span class="is-phase">fase</span></figcaption>
+                <canvas id="harmSpec" role="img" aria-label="Modulo e fase dei coefficienti"></canvas>
+              </figure>
+              <figure class="fesi-lab-plot" style="--h: .95">
+                <figcaption><span class="is-time">lente sul salto</span></figcaption>
+                <canvas id="harmZoom" role="img" aria-label="Ingrandimento vicino alla discontinuità"></canvas>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ 3 ============ -->
+        <section class="fesi-lab-module" id="convoluzione" aria-labelledby="h-conv">
+          <div class="fesi-lab-text">
+            <h2 id="h-conv">Far scorrere una finestra, o tagliare lo spettro</h2>
+            <p class="fesi-lab-lead">Sono due strade per lo stesso filtro. Nel tempo si convolve, in frequenza si moltiplica.</p>
+            <div class="fesi-lab-tex" data-tex="{\color{#00f0ff}x(t)}*{\color{#ff4da3}h(t)}\iff{\color{#ff9e00}X(f)}\cdot{\color{#ff4da3}H(f)}"></div>
+
+            <div class="fesi-lab-controls">
+              <div class="fesi-lab-seg" role="group" aria-label="Finestra nel tempo" id="convKernel">
+                <button type="button" data-v="box" aria-pressed="true">media</button>
+                <button type="button" data-v="gauss" aria-pressed="false">gaussiana</button>
+                <button type="button" data-v="dgauss" aria-pressed="false">derivata di gaussiana</button>
+              </div>
+              <label>Larghezza della finestra <output id="kwOut"></output>
+                <input type="range" id="kw" min="3" max="41" step="2" value="11" class="is-phase" /></label>
+              <div class="fesi-lab-seg" role="group" aria-label="Taglio ideale in frequenza" id="convPass">
+                <button type="button" data-v="low" aria-pressed="true">passa-basso</button>
+                <button type="button" data-v="high" aria-pressed="false">passa-alto</button>
+                <button type="button" data-v="band" aria-pressed="false">passa-banda</button>
+              </div>
+              <label id="loWrap">Taglio inferiore <output id="loOut"></output>
+                <input type="range" id="lo" min="1" max="60" step="1" value="12" class="is-phase" /></label>
+              <label id="hiWrap">Taglio superiore <output id="hiOut"></output>
+                <input type="range" id="hi" min="1" max="63" step="1" value="8" class="is-phase" /></label>
+              <button type="button" class="fesi-lab-btn" id="convPlay">Ferma la finestra</button>
+              <p class="fesi-lab-verdict" id="convVerdict"></p>
+            </div>
+
+            <article class="fesi-lab-step" data-step="kw:11,kernel:box,pass:low,hi:8">
+              <h3>Ribalta, sposta, somma</h3>
+              <p>A ogni posizione la finestra moltiplica i campioni che copre e ne fa la somma. Con pesi tutti uguali è una media: il rumore si attenua e i salti si addolciscono.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="kw:21,kernel:gauss,pass:low,hi:8">
+              <h3>La gaussiana resta gaussiana</h3>
+              <p>La sua trasformata è ancora una gaussiana, sempre positiva e senza lobi. Le due larghezze sono inverse: <span data-tex="\sigma_f=\frac{1}{2\pi\sigma}"></span>. Una <span data-tex="\sigma_f"></span> più grande lascia passare di più, quindi liscia di meno.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+            <article class="fesi-lab-step" data-step="kw:15,kernel:dgauss,pass:high,lo:12">
+              <h3>Cercare i cambiamenti</h3>
+              <p>Un passa-alto risponde dove il segnale cambia, ma esalta anche il rumore. La derivata della gaussiana liscia e deriva in un colpo solo: in frequenza è un passa-banda.</p>
+              <button type="button" class="fesi-lab-try">Mostra sul grafico</button>
+            </article>
+
+            <details class="fesi-lab-proof">
+              <summary>Dimostrazione del teorema di convoluzione</summary>
+              <div data-tex="\mathcal F\{f*h\}=\int\!\left[\int f(\tau)h(t-\tau)\,d\tau\right]e^{-j2\pi\omega t}dt" data-block></div>
+              <p>Si scambia l'ordine degli integrali:</p>
+              <div data-tex="=\int f(\tau)\left[\int h(t-\tau)\,e^{-j2\pi\omega t}dt\right]d\tau" data-block></div>
+              <p>Dentro c'è la trasformata di <span data-tex="h"></span> traslata di <span data-tex="\tau"></span>, cioè <span data-tex="H(\omega)e^{-j2\pi\omega\tau}"></span>:</p>
+              <div data-tex="=H(\omega)\int f(\tau)\,e^{-j2\pi\omega\tau}d\tau=H(\omega)F(\omega)" data-block></div>
+              <p>Vale anche il duale: <span data-tex="f(t)h(t)\iff F(\omega)*H(\omega)"></span>.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Il limite del filtro ideale</summary>
+              <div data-tex="H(\omega)=\begin{cases}1&|\omega|\le\omega_c\\0&|\omega|>\omega_c\end{cases}\qquad h(t)=\frac{\sin(2\pi\omega_ct)}{\pi t}" data-block></div>
+              <p>La risposta all'impulso è una sinc: oscilla e non finisce mai. Quindi non è causale, non si può realizzare esattamente e lascia onde accanto a ogni salto. Guardale nella curva bianca.</p>
+              <p class="fesi-lab-warn">Spesso la sinc si trova scritta come <span data-tex="\sin(\omega_ct)/\pi t"></span>: lì <span data-tex="\omega_c"></span> è in radianti al secondo. Con la frequenza in hertz usata nelle slide serve il <span data-tex="2\pi"></span>.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Convoluzione discreta e bordi</summary>
+              <div data-tex="g[n]=\sum_{k=0}^{N-1}h[k]\,f[n-k]" data-block></div>
+              <p>La DFT considera il segnale periodico, quindi il prodotto degli spettri dà una convoluzione circolare: la fine rientra dall'inizio. Per evitarlo si allungano entrambi con zeri fino ad almeno <span data-tex="A+C-1"></span> campioni. Nel grafico la convoluzione è circolare in tutte e due le strade, così il confronto è esatto.</p>
+            </details>
+          </div>
+          <div class="fesi-lab-visual">
+            <figure class="fesi-lab-plot" style="--h: .95">
+              <figcaption><span class="is-time">x[n] rumoroso</span><span class="is-phase">finestra h[n−k]</span></figcaption>
+              <canvas id="convIn" role="img" aria-label="Segnale rumoroso e finestra che scorre"></canvas>
+            </figure>
+            <figure class="fesi-lab-plot" style="--h: .95">
+              <figcaption><span class="is-time">x * h</span><span class="is-white">taglio netto nello spettro</span></figcaption>
+              <canvas id="convOut" role="img" aria-label="Risultato della convoluzione e del filtro ideale"></canvas>
+            </figure>
+            <figure class="fesi-lab-plot" style="--h: .95">
+              <figcaption><span class="is-freq">|X(f)|</span><span class="is-phase">|H(f)| della finestra e taglio ideale</span></figcaption>
+              <canvas id="convSpec" role="img" aria-label="Spettro del segnale e funzioni di trasferimento"></canvas>
+            </figure>
+          </div>
+        </section>
+
+        <!-- ============ A ============ -->
+        <section class="fesi-lab-bench" id="formule" aria-labelledby="h-a">
+          <div class="fesi-lab-bench-head">
+            <h2 id="h-a">Laboratorio A: scrivi una funzione, leggi lo spettro</h2>
+            <p>Scrivi <span data-tex="f(t)"></span> come la scriveresti su un foglio. Se usi <code>a1</code>, <code>f1</code>, <code>a2</code>, <code>f2</code> o <code>s</code> compaiono i loro cursori.</p>
+          </div>
+          <form class="fesi-lab-formula" id="formulaForm" novalidate>
+            <label for="formula">x(t) =</label>
+            <input id="formula" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="240" aria-describedby="formulaMsg" />
+            <p id="formulaMsg" role="status"></p>
+          </form>
+          <div class="fesi-lab-seg is-wrap" role="group" aria-label="Esempi" id="presets"></div>
+          <div class="fesi-lab-bench-grid">
+            <div class="fesi-lab-controls">
+              <div id="varSliders" class="fesi-lab-vars"></div>
+              <label>Rumore bianco gaussiano, σ <output id="noiseOut"></output>
+                <input type="range" id="noise" min="0" max="2" step="0.01" value="0" /></label>
+              <label>Campioni nella finestra <output id="nOut"></output>
+                <input type="range" id="nExp" min="6" max="12" step="1" value="10" /></label>
+              <label>Frequenza di campionamento <output id="fsaOut"></output>
+                <input type="range" id="fsExp" min="5" max="10" step="1" value="7" /></label>
+              <label>Finestra
+                <select id="win"><option value="rect">Rettangolare</option><option value="hann">Hanning</option><option value="hamming">Hamming</option></select></label>
+              <label>Zero-padding
+                <select id="pad"><option value="1">nessuno</option><option value="2">fino a 2N</option><option value="4">fino a 4N</option><option value="8">fino a 8N</option></select></label>
+              <p class="fesi-lab-readout" id="labAInfo"></p>
+            </div>
+            <div class="fesi-lab-visual is-static">
+              <figure class="fesi-lab-plot" style="--h: 1.05">
+                <figcaption><span class="is-time">x(t)</span><output id="tipT"></output></figcaption>
+                <canvas id="labTime" tabindex="0" role="img" aria-label="Segnale nel tempo. Frecce sinistra e destra per leggere i valori."></canvas>
+              </figure>
+              <figure class="fesi-lab-plot" style="--h: 1.35">
+                <figcaption><span class="is-freq" id="specName">|X(f)|</span><output id="tipF"></output></figcaption>
+                <canvas id="labSpec" tabindex="0" role="img" aria-label="Spettro. Frecce sinistra e destra per leggere i valori."></canvas>
+              </figure>
+              <div class="fesi-lab-tools">
+                <div class="fesi-lab-seg" role="group" aria-label="Vista dello spettro" id="specView">
+                  <button type="button" data-v="lin" aria-pressed="true">modulo</button>
+                  <button type="button" data-v="db" aria-pressed="false">dB</button>
+                  <button type="button" data-v="phase" aria-pressed="false">fase</button>
+                </div>
+                <div class="fesi-lab-seg" role="group" aria-label="Scala del modulo" id="specScale">
+                  <button type="button" data-v="amp" aria-pressed="true">ampiezze</button>
+                  <button type="button" data-v="ft" aria-pressed="false">trasformata</button>
+                </div>
+                <div class="fesi-lab-seg" role="group" aria-label="Ingrandimento dell'asse delle frequenze" id="specZoom">
+                  <button type="button" data-v="1" aria-pressed="false">×1</button>
+                  <button type="button" data-v="2" aria-pressed="false">×2</button>
+                  <button type="button" data-v="4" aria-pressed="true">×4</button>
+                  <button type="button" data-v="16" aria-pressed="false">×16</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="fesi-lab-notes">
+            <details class="fesi-lab-proof">
+              <summary>DFT, inversa e il fattore 1/N</summary>
+              <div data-tex="X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j\frac{2\pi}Nkn},\qquad x[n]=\frac1N\sum_{k=0}^{N-1}X[k]\,e^{\,j\frac{2\pi}Nkn}" data-block></div>
+              <p class="fesi-lab-warn">Nelle slide il <span data-tex="1/N"></span> non compare in nessuna delle due formule. Così come sono scritte, andata e ritorno restituiscono <span data-tex="N\,x[n]"></span>. Il libro mette <span data-tex="1/M"></span> sulla diretta; la posizione è convenzione, purché ci sia.</p>
+              <p>L'indice <span data-tex="k"></span> corrisponde a <span data-tex="f=k\,f_s/N"></span>, quindi le righe distano <span data-tex="f_s/N=1/T"></span>: per separare due note vicine serve osservare più a lungo. Gli indici oltre <span data-tex="N/2"></span> sono le frequenze negative, e lo shift le riporta a sinistra dello zero.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Dalla DFT alla FFT</summary>
+              <p>Con <span data-tex="W_M=e^{-j2\pi/M}"></span> e <span data-tex="M=2K"></span>, si separano i campioni pari dai dispari:</p>
+              <div data-tex="F(u)=\frac12\Big[\underbrace{\frac1K\sum_{x=0}^{K-1}f(2x)W_K^{ux}}_{F_{even}(u)}+\underbrace{\frac1K\sum_{x=0}^{K-1}f(2x+1)W_K^{ux}}_{F_{odd}(u)}\,W_{2K}^{u}\Big]" data-block></div>
+              <p>Dato che <span data-tex="W_{2K}^{u+K}=-W_{2K}^{u}"></span>, la seconda metà è gratis:</p>
+              <div data-tex="F(u+K)=\tfrac12\left[F_{even}(u)-F_{odd}(u)\,W_{2K}^{u}\right]" data-block></div>
+              <p>Ripetendo la divisione si passa da <span data-tex="M^2"></span> a <span data-tex="M\log_2M"></span> operazioni: circa 100 volte meno per 1024 campioni, 600 per 8192. Questa pagina usa proprio questo algoritmo.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Finestre e zero-padding</summary>
+              <p>Osservare per un tempo finito equivale a moltiplicare per una finestra, cioè a convolvere lo spettro con la sua trasformata. Con il rettangolo è una sinc, con lobi che si estendono lontano.</p>
+              <p><em class="fesi-lab-extra">Oltre le slide</em> È la dispersione spettrale. Hanning e Hamming abbassano i lobi e in cambio allargano il picco. Prova il preset «Nota debole» e cambia finestra.</p>
+              <p>Lo zero-padding infittisce i punti della curva ma non aggiunge informazione: due note troppo vicine restano fuse.</p>
+            </details>
+          </div>
+        </section>
+
+        <!-- ============ B ============ -->
+        <section class="fesi-lab-bench" id="immagini" aria-labelledby="h-b">
+          <div class="fesi-lab-bench-head">
+            <h2 id="h-b">Laboratorio B: le frequenze di un'immagine</h2>
+            <p>Un'immagine è una matrice di numeri, righe per colonne. Le zone lisce sono basse frequenze, bordi e dettagli sono alte. Filtrala con un nucleo, con un raggio di taglio, o dipingendo sullo spettro.</p>
+          </div>
+          <div class="fesi-lab-imgbar">
+            <div class="fesi-lab-seg is-wrap" role="group" aria-label="Immagine" id="imgPresets"></div>
+            <label class="fesi-lab-btn">Carica la tua<input type="file" id="imgFile" accept="image/*" /></label>
+            <label class="fesi-lab-inline">Lato <select id="imgSize"><option>128</option><option selected>256</option><option>512</option></select></label>
+          </div>
+          <div class="fesi-lab-trio">
+            <figure><figcaption><span class="is-time">originale f(x,y)</span></figcaption><canvas id="imgIn" role="img" aria-label="Immagine originale"></canvas></figure>
+            <figure><figcaption><span class="is-freq">spettro, log(1+|F|)</span><output id="tipUV"></output></figcaption><canvas id="imgSpec" role="img" aria-label="Spettro centrato; in modalità maschera ci si dipinge sopra"></canvas></figure>
+            <figure><figcaption><span class="is-white">filtrata g(x,y)</span></figcaption><canvas id="imgOut" role="img" aria-label="Immagine filtrata"></canvas></figure>
+          </div>
+          <p class="fesi-lab-verdict" id="imgStatus" role="status"></p>
+
+          <div class="fesi-lab-bench-grid is-b">
+            <div class="fesi-lab-controls">
+              <div class="fesi-lab-seg" role="group" aria-label="Tipo di filtro" id="imgMode">
+                <button type="button" data-v="freq" aria-pressed="true">frequenza</button>
+                <button type="button" data-v="kernel" aria-pressed="false">nucleo</button>
+              </div>
+
+              <div id="freqPanel" class="fesi-lab-panel">
+                <div class="fesi-lab-seg" role="group" aria-label="Banda" id="imgPass">
+                  <button type="button" data-v="low" aria-pressed="true">passa-basso</button>
+                  <button type="button" data-v="high" aria-pressed="false">passa-alto</button>
+                  <button type="button" data-v="none" aria-pressed="false">solo maschera</button>
+                </div>
+                <div class="fesi-lab-seg" role="group" aria-label="Profilo" id="imgType">
+                  <button type="button" data-v="ideal" aria-pressed="true">ideale</button>
+                  <button type="button" data-v="butter" aria-pressed="false">Butterworth</button>
+                  <button type="button" data-v="gauss" aria-pressed="false">gaussiano</button>
+                </div>
+                <label>Raggio di taglio D₀ <output id="d0Out"></output>
+                  <input type="range" id="d0" min="1" max="128" step="1" value="22" class="is-phase" /></label>
+                <label id="ordWrap">Ordine n <output id="ordOut"></output>
+                  <input type="range" id="ord" min="1" max="20" step="1" value="2" class="is-phase" /></label>
+                <div class="fesi-lab-seg" role="group" aria-label="Pennello sullo spettro" id="brushMode">
+                  <button type="button" data-v="off" aria-pressed="true">pennello spento</button>
+                  <button type="button" data-v="erase" aria-pressed="false">cancella</button>
+                  <button type="button" data-v="keep" aria-pressed="false">ripristina</button>
+                </div>
+                <label>Raggio del pennello <output id="brushOut"></output>
+                  <input type="range" id="brush" min="1" max="30" step="1" value="6" class="is-phase" /></label>
+                <button type="button" class="fesi-lab-btn" id="maskClear">Pulisci la maschera</button>
+              </div>
+
+              <div id="kernelPanel" class="fesi-lab-panel" hidden>
+                <label>Nucleo
+                  <select id="kernelSel">
+                    <option value="gauss">Gaussiano 3×3</option>
+                    <option value="gauss5">Gaussiano 5×5</option>
+                    <option value="box">Media (box) 3×3</option>
+                    <option value="sobelx">Sobel X, bordi verticali</option>
+                    <option value="sobely">Sobel Y, bordi orizzontali</option>
+                    <option value="modulo">Sobel, modulo del gradiente</option>
+                    <option value="laplace">Laplaciano</option>
+                    <option value="sharpen">Nitidezza (f − ∇²f)</option>
+                    <option value="custom">A mano</option>
+                  </select></label>
+                <div class="fesi-lab-matrix" id="matrix" role="group" aria-label="Valori del nucleo"></div>
+                <label class="fesi-lab-inline">Divisore <input type="number" id="kdiv" step="any" value="16" /></label>
+                <label>Bordi
+                  <select id="edge"><option value="copy">ripeti l'ultimo pixel</option><option value="zero">nero fuori</option><option value="wrap">circolare, come la DFT</option></select></label>
+              </div>
+
+              <label>Come mostrare il risultato
+                <select id="show"><option value="auto">automatico</option><option value="clamp">così com'è, tagliato a 0–255</option><option value="mid">zero a metà grigio</option><option value="abs">valore assoluto</option><option value="stretch">contrasto esteso</option></select></label>
+            </div>
+
+            <div class="fesi-lab-visual is-static">
+              <figure class="fesi-lab-plot" style="--h: .9">
+                <figcaption><span class="is-time">riga dell'originale</span><span class="is-white">stessa riga filtrata</span><output id="rowOut"></output></figcaption>
+                <canvas id="imgRow" role="img" aria-label="Profilo della riga scelta"></canvas>
+              </figure>
+              <div id="compare">
+                <h3>Stesso taglio, tre profili</h3>
+                <div class="fesi-lab-trio is-small" id="trio">
+                  <figure><figcaption>ideale</figcaption><canvas data-k="ideal"></canvas><canvas data-h="ideal"></canvas></figure>
+                  <figure><figcaption>Butterworth</figcaption><canvas data-k="butter"></canvas><canvas data-h="butter"></canvas></figure>
+                  <figure><figcaption>gaussiano</figcaption><canvas data-k="gauss"></canvas><canvas data-h="gauss"></canvas></figure>
+                </div>
+                <p class="fesi-lab-note">Sotto ogni immagine c'è la riga centrale del filtro nello spazio, <span data-tex="h(x,y)=\mathcal F^{-1}\{H(u,v)\}"></span>. Il lobo centrale sfoca, quelli laterali fanno il ringing. Il gaussiano non ne ha.</p>
+              </div>
+            </div>
+          </div>
+          <div class="fesi-lab-notes">
+            <details class="fesi-lab-proof">
+              <summary>DFT 2D, shift e scala logaritmica</summary>
+              <div data-tex="F(u,v)=\frac1{MN}\sum_{x=0}^{M-1}\sum_{y=0}^{N-1}f(x,y)\,e^{-j2\pi\left(\frac{ux}M+\frac{vy}N\right)}" data-block></div>
+              <p>È separabile: una FFT su ogni riga, poi una su ogni colonna. <span data-tex="F(0,0)"></span> è il livello di grigio medio e nascerebbe in un angolo; per portarlo al centro si scambiano i quadranti o si moltiplica prima l'immagine:</p>
+              <div data-tex="\mathcal F\left[f(x,y)(-1)^{x+y}\right]=F\!\left(u-\tfrac M2,\,v-\tfrac N2\right)" data-block></div>
+              <p>Il valore centrale supera gli altri di migliaia di volte, quindi lo spettro si guarda con <span data-tex="s=c\log(1+r)"></span>. Prima dell'inversa lo shift va annullato, altrimenti l'immagine torna sbagliata.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Le tre famiglie di filtri</summary>
+              <p>Con <span data-tex="D(u,v)=\left[(u-\tfrac M2)^2+(v-\tfrac N2)^2\right]^{1/2}"></span>, i passa-basso sono:</p>
+              <div data-tex="H_{ideale}=\begin{cases}1&D\le D_0\\0&D>D_0\end{cases}" data-block></div>
+              <div data-tex="H_{Butterworth}=\frac1{1+[D/D_0]^{2n}},\qquad H_{gauss}=e^{-D^2/2D_0^2}" data-block></div>
+              <p>Il passa-alto corrispondente è <span data-tex="1-H"></span>. Il Butterworth ha in più l'ordine <span data-tex="n"></span>: a <span data-tex="n=1"></span> non c'è ringing, a 2 è quasi invisibile, a 20 il filtro è ormai quello ideale. Nel gaussiano si regola solo la larghezza.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Nuclei, gradiente e Laplaciano</summary>
+              <p>Sobel stima la derivata lungo una direzione e liscia un poco lungo l'altra. I due risultati sono le componenti del gradiente, e il modulo dice quanto è forte il bordo:</p>
+              <div data-tex="\nabla f=(g_x,g_y),\qquad M=\sqrt{g_x^2+g_y^2}" data-block></div>
+              <p>Il Laplaciano in frequenza vale <span data-tex="-(u^2+v^2)"></span>: cresce allontanandosi dal centro, quindi è un passa-alto. Sottraendolo dall'originale, <span data-tex="g=f-\nabla^2f"></span>, si aumenta la nitidezza.</p>
+              <p>In modalità nucleo lo spettro è tinto con la <span data-tex="|H(u,v)|"></span> del nucleo che hai scritto: ogni convoluzione è un filtro in frequenza. Il modulo del gradiente fa eccezione, perché non è lineare.</p>
+            </details>
+            <details class="fesi-lab-proof">
+              <summary>Cosa provare</summary>
+              <p>Scegli «Disturbo periodico», passa a «solo maschera», prendi il pennello che cancella e copri i quattro punti cerchiati: le righe spariscono e l'immagine resta. Ogni pennellata agisce anche sul punto simmetrico, perché per un'immagine reale <span data-tex="F(u,v)=F^*(-u,-v)"></span>.</p>
+              <p>Con «Cinque punti» e il filtro ideale ogni punto diventa una copia di <span data-tex="h(x,y)"></span>. Con «Rettangolo» gli zeri dello spettro sono più fitti nella direzione in cui il rettangolo è più lungo.</p>
+              <p>Qui il filtraggio in frequenza è circolare, senza zero-padding: guarda i lati opposti dell'immagine, si influenzano.</p>
+            </details>
+          </div>
+        </section>
+      </main>
+
+      <footer class="fesi-lab-foot">
+        <p>Basato sulle slide di Fondamenti di Elaborazione dei Segnali e Immagini (F. Odone, UniGe MaLGa) e su Gonzalez e Woods, cap. 4. Le immagini che carichi restano nel tuo browser.</p>
+      </footer>
+    </div>
+
+    <script src="../preview.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script src="engine.js"></script>
+    <script src="core.js"></script>
+    <script src="moduli.js"></script>
+    <script src="laboratori.js"></script>
+  </body>
+</html>

@@ -1,0 +1,272 @@
+/* FESI Lab. Everything is scoped under .fesi-lab; the only rules outside it are the
+   page reset and the html classes set by core.js. */
+html { scroll-behavior: auto; scroll-padding-top: 76px; background: #060913; }
+body { margin: 0; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+.fesi-lab {
+  --bg: #060913;
+  --time: #00f0ff;
+  --freq: #ff9e00;
+  --phase: #ff007f;
+  --ink: #e9edf6;
+  --dim: #9aa6bd;
+  --line: rgba(255, 255, 255, 0.1);
+  --glass: rgba(15, 22, 40, 0.58);
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --cond: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --gut: clamp(18px, 4vw, 64px);
+  position: relative;
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 17px/1.6 "IBM Plex Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.fesi-lab::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px) 0 0 / 16px 16px;
+}
+.fesi-lab *, .fesi-lab *::before, .fesi-lab *::after { box-sizing: border-box; }
+.fesi-lab main { position: relative; }
+.fesi-lab [hidden] { display: none !important; }
+.fesi-lab h1, .fesi-lab h2, .fesi-lab h3, .fesi-lab p, .fesi-lab ul, .fesi-lab figure { margin: 0; }
+.fesi-lab h1, .fesi-lab h2 { font-family: var(--cond); font-weight: 600; line-height: 1.04; letter-spacing: -0.015em; text-wrap: balance; }
+.fesi-lab h2 { font-size: clamp(34px, 4.2vw, 60px); }
+.fesi-lab h3 { font: 600 21px/1.25 var(--cond); }
+.fesi-lab code { font: 500 0.92em var(--mono); color: var(--time); }
+.fesi-lab a { color: inherit; }
+.fesi-lab :focus-visible { outline: 2px solid var(--time); outline-offset: 3px; border-radius: 4px; }
+.fesi-lab .is-time { --c: var(--time); color: var(--time); }
+.fesi-lab .is-freq { --c: var(--freq); color: var(--freq); }
+.fesi-lab .is-phase { --c: var(--phase); color: #ff4da3; }
+.fesi-lab .is-white { color: #fff; }
+.fesi-lab .is-dim { color: var(--dim); }
+
+/* bar */
+.fesi-lab-bar {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  height: 56px;
+  padding: 0 var(--gut);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: rgba(6, 9, 19, 0.72);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.fesi-lab-brand { font: 600 20px var(--cond); text-decoration: none; white-space: nowrap; }
+.fesi-lab-nav { display: flex; gap: clamp(14px, 2vw, 28px); overflow-x: auto; scrollbar-width: none; }
+.fesi-lab-nav::-webkit-scrollbar { display: none; }
+.fesi-lab-nav a { font-size: 15px; color: var(--dim); text-decoration: none; white-space: nowrap; padding: 16px 0 14px; border-bottom: 2px solid transparent; }
+.fesi-lab-nav a:hover { color: var(--ink); }
+.fesi-lab-nav a.is-on { color: var(--ink); border-color: var(--time); }
+
+/* hero */
+.fesi-lab-hero { height: 230vh; height: 230svh; }
+.fesi-lab-hero-stage { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; }
+.fesi-lab-hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.fesi-lab-hero canvas:active { cursor: grabbing; }
+.fesi-lab-hero-copy { position: absolute; left: var(--gut); right: var(--gut); bottom: clamp(84px, 11vh, 120px); pointer-events: none; }
+.fesi-lab h1 { font-size: clamp(42px, 5.7vw, 104px); }
+.fesi-lab-hero-stage::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(6, 9, 19, 0.86) 45%); pointer-events: none; }
+.fesi-lab-hero-copy, .fesi-lab-hero-scale { z-index: 1; }
+.fesi-lab-hero-copy p { margin-top: 20px; max-width: 46ch; color: #c4cddd; font-size: clamp(16px, 1.3vw, 19px); }
+.fesi-lab-hero-scale { position: absolute; left: var(--gut); right: var(--gut); bottom: 34px; display: flex; align-items: center; gap: 16px; font: 500 14px var(--mono); }
+.fesi-lab-hero-scale i { flex: 1; height: 13px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.3) 1px, transparent 1px) 0 0 / 2.5% 100%; border-right: 1px solid rgba(255, 255, 255, 0.28); position: relative; }
+.fesi-lab-hero-scale b { position: absolute; inset: -5px 0; transform-origin: 0 0; }
+.fesi-lab-hero-scale b::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 3px; background: #fff; }
+
+/* colour key */
+.fesi-lab-key { padding: clamp(64px, 10vh, 120px) var(--gut) 0; }
+.fesi-lab-key ul { list-style: none; padding: 0; margin-top: 32px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.fesi-lab-key li { border-top: 3px solid var(--c); padding-top: 16px; display: grid; gap: 8px; }
+.fesi-lab-key li b { font: 600 22px var(--cond); }
+.fesi-lab-key li span { color: var(--ink); }
+.fesi-lab-note { color: var(--dim); font-size: 15.5px; max-width: 74ch; }
+.fesi-lab-key .fesi-lab-note { margin-top: 32px; }
+.fesi-lab-extra { font: 500 13px var(--mono); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.34); border-radius: 4px; padding: 2px 7px; white-space: nowrap; margin-right: 4px; }
+
+/* drawn rule between sections */
+.fesi-lab-wave { display: block; width: calc(100% - 2 * var(--gut)); height: 74px; margin: clamp(56px, 9vh, 110px) var(--gut) 0; overflow: visible; }
+.fesi-lab-wave path { fill: none; stroke: var(--time); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* modules */
+.fesi-lab-module { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 72px); padding: clamp(40px, 7vh, 84px) var(--gut) 0; }
+.fesi-lab-module.is-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.fesi-lab-module.is-flip .fesi-lab-visual { order: -1; }
+.fesi-lab-text { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.fesi-lab-lead { font-size: clamp(18px, 1.45vw, 21px); line-height: 1.5; color: #d3dae8; max-width: 46ch; }
+.fesi-lab-tex { font-size: clamp(16px, 1.35vw, 20px); padding: 6px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.fesi-lab [data-block] { overflow-x: auto; overflow-y: hidden; padding: 8px 0; scrollbar-width: thin; }
+.fesi-lab .katex { font-size: 1.1em; }
+
+.fesi-lab-step { padding: 26px 0 26px 22px; border-left: 2px solid var(--line); display: grid; gap: 10px; transition: border-color 0.4s; }
+.fesi-lab-step p { max-width: 54ch; color: #c4cddd; }
+.fesi-lab-step.is-active { border-color: var(--time); }
+.fesi-lab-warn { border: 1px solid rgba(255, 158, 0, 0.42); border-radius: 8px; padding: 12px 16px; font-size: 15.5px; color: #e8dcc6 !important; }
+.fesi-lab-try { justify-self: start; background: none; border: 0; padding: 6px 0; font: 500 15px "IBM Plex Sans", sans-serif; color: var(--time); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+.fesi-lab-proof { border-top: 1px solid var(--line); }
+.fesi-lab-proof:last-child { border-bottom: 1px solid var(--line); }
+.fesi-lab-proof summary { cursor: pointer; padding: 15px 34px 15px 0; font: 600 18px var(--cond); position: relative; list-style: none; }
+.fesi-lab-proof summary::-webkit-details-marker { display: none; }
+.fesi-lab-proof summary::after { content: ""; position: absolute; right: 8px; top: 21px; width: 8px; height: 8px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.25s; }
+.fesi-lab-proof[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.fesi-lab-proof > :not(summary) { max-width: 68ch; color: #c4cddd; margin-bottom: 14px; }
+.fesi-lab-proof > p { font-size: 16px; }
+
+/* glass */
+.fesi-lab-controls, .fesi-lab-plot, .fesi-lab-formula {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.fesi-lab-controls { padding: 20px; display: grid; gap: 18px; align-content: start; }
+.fesi-lab-controls label { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: baseline; font-size: 15.5px; color: #cfd7e6; }
+.fesi-lab-controls output { font: 500 15px var(--mono); color: #fff; }
+.fesi-lab-controls label > input[type="range"], .fesi-lab-controls label > select { grid-column: 1 / -1; }
+.fesi-lab-controls label.fesi-lab-btn, .fesi-lab-inline { display: inline-flex !important; align-items: center; gap: 10px; }
+.fesi-lab-verdict { font-size: 15.5px; line-height: 1.45; min-height: 2.9em; color: var(--ink); }
+.fesi-lab-verdict.is-bad { color: #ffb84d; }
+.fesi-lab-readout { font: 400 14px/1.65 var(--mono); color: var(--dim); }
+
+.fesi-lab input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 30px; margin: 0; background: none; cursor: pointer; --c: var(--time); touch-action: pan-y; }
+.fesi-lab input[type="range"].is-freq { --c: var(--freq); }
+.fesi-lab input[type="range"].is-phase { --c: var(--phase); }
+.fesi-lab input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p, 50%), rgba(255, 255, 255, 0.2) var(--p, 50%)); }
+.fesi-lab input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p, 50%), rgba(255, 255, 255, 0.2) var(--p, 50%)); }
+.fesi-lab input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 24px; margin-top: -10px; border-radius: 3px; background: #fff; border: 0; }
+.fesi-lab input[type="range"]::-moz-range-thumb { width: 12px; height: 24px; border-radius: 3px; background: #fff; border: 0; }
+
+.fesi-lab select, .fesi-lab input[type="number"] { font: 500 15px var(--mono); color: var(--ink); background: #0d1424; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; padding: 9px 10px; min-width: 0; }
+.fesi-lab label > select { width: 100%; }
+.fesi-lab-inline select, .fesi-lab-inline input { width: auto !important; max-width: 110px; }
+
+.fesi-lab-seg { display: flex; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 7px; overflow: hidden; background: rgba(6, 9, 19, 0.5); }
+.fesi-lab-seg button { flex: 1 1 auto; min-height: 42px; padding: 8px 12px; font: 500 15px/1.2 "IBM Plex Sans", sans-serif; color: #cfd7e6; background: none; border: 0; border-left: 1px solid rgba(255, 255, 255, 0.14); cursor: pointer; }
+.fesi-lab-seg button:first-child { border-left: 0; }
+.fesi-lab-seg button:hover { background: rgba(255, 255, 255, 0.07); }
+.fesi-lab-seg button:focus-visible { outline-offset: -3px; }
+.fesi-lab-seg button[aria-pressed="true"] { background: #e9edf6; color: #060913; }
+.fesi-lab-seg.is-wrap { flex-wrap: wrap; border: 0; border-radius: 0; background: none; gap: 8px; overflow: visible; }
+.fesi-lab-seg.is-wrap button { flex: 0 0 auto; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 7px; background: rgba(6, 9, 19, 0.5); }
+.fesi-lab-seg.is-wrap button[aria-pressed="true"] { background: #e9edf6; }
+.fesi-lab-btn { justify-self: start; min-height: 42px; padding: 9px 16px; font: 500 15px "IBM Plex Sans", sans-serif; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 7px; cursor: pointer; }
+.fesi-lab-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.fesi-lab-btn:active, .fesi-lab-seg button:active { transform: translateY(1px); }
+.fesi-lab-btn input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.fesi-lab-btn:focus-within { outline: 2px solid var(--time); outline-offset: 3px; }
+
+/* plots */
+.fesi-lab-visual { min-width: 0; position: sticky; top: 72px; align-self: start; height: calc(100vh - 92px); height: calc(100svh - 92px); min-height: 520px; display: flex; flex-direction: column; gap: 12px; }
+.fesi-lab-plot { flex: var(--h, 1) 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 10px 12px 8px; }
+.fesi-lab-plot figcaption { flex: none; display: flex; flex-wrap: wrap; gap: 2px 20px; font: 500 14px/1.4 var(--mono); }
+.fesi-lab-plot figcaption output { margin-left: auto; color: #fff; }
+.fesi-lab-plot canvas { flex: 1 1 0; min-height: 0; width: 100%; height: 0; display: block; margin-top: 6px; }
+.fesi-lab-pair { flex: 0.95 1 0; min-height: 0; display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+#windSpec, #convIn, #labTime, #labSpec { cursor: crosshair; touch-action: pan-y; }
+
+/* benches */
+.fesi-lab-bench { padding: clamp(48px, 8vh, 96px) var(--gut) 0; }
+.fesi-lab-bench-head { display: grid; gap: 16px; margin-bottom: 30px; }
+.fesi-lab-bench-head h2 { max-width: 20ch; }
+.fesi-lab-bench-head p { max-width: 66ch; color: #d3dae8; }
+.fesi-lab-formula { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 14px; padding: 12px 20px; margin-bottom: 14px; }
+.fesi-lab-formula label { font: 500 clamp(17px, 1.8vw, 24px) var(--mono); color: var(--time); white-space: nowrap; }
+.fesi-lab-formula input { width: 100%; min-width: 0; font: 500 clamp(17px, 1.8vw, 24px) var(--mono); color: #fff; background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.24); padding: 8px 0; outline: 0; }
+.fesi-lab-formula input:focus { border-color: var(--time); }
+.fesi-lab-formula.is-bad input { border-color: var(--phase); }
+.fesi-lab-formula p { grid-column: 1 / -1; min-height: 1.6em; font-size: 15px; color: var(--dim); padding-top: 8px; }
+.fesi-lab-formula.is-bad p { color: #ff7fbf; }
+.fesi-lab-bench-grid { display: grid; grid-template-columns: minmax(270px, 330px) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.fesi-lab-visual.is-static { position: static; height: auto; min-height: 0; }
+.fesi-lab-visual.is-static .fesi-lab-plot { flex: none; height: calc(var(--h) * clamp(210px, 29vh, 290px)); }
+.fesi-lab-vars { display: grid; gap: 18px; }
+.fesi-lab-vars:empty { display: none; }
+.fesi-lab-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.fesi-lab-notes { margin-top: 34px; columns: 2; column-gap: clamp(28px, 4vw, 64px); }
+.fesi-lab-notes .fesi-lab-proof { break-inside: avoid; }
+
+.fesi-lab-imgbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 14px; }
+.fesi-lab-imgbar .fesi-lab-btn { position: relative; display: inline-flex; align-items: center; }
+.fesi-lab-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.fesi-lab-trio figure { min-width: 0; }
+.fesi-lab-trio figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font: 500 14px var(--mono); padding-bottom: 8px; min-height: 26px; }
+.fesi-lab-trio canvas { width: 100%; aspect-ratio: 1; display: block; background: #000; border-radius: 4px; }
+.fesi-lab-trio.is-small canvas[data-h] { aspect-ratio: 3.2; margin-top: 8px; background: rgba(15, 22, 40, 0.6); }
+#imgIn, #imgOut { cursor: row-resize; touch-action: pan-y; }
+#imgStatus { margin-top: 12px; min-height: 1.5em; font: 400 14px/1.5 var(--mono); color: var(--dim); }
+#imgStatus.is-bad { color: #ffb84d; }
+#compare { display: grid; gap: 14px; margin-top: 12px; }
+.fesi-lab-panel { display: grid; gap: 18px; }
+.fesi-lab-panel .fesi-lab-seg button { padding: 8px 7px; font-size: 14.5px; }
+.fesi-lab-matrix { display: grid; gap: 6px; }
+.fesi-lab-matrix input { width: 100%; text-align: center; padding: 10px 2px !important; appearance: textfield; -moz-appearance: textfield; }
+.fesi-lab-matrix input::-webkit-inner-spin-button { display: none; }
+.fesi-lab-two { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.fesi-lab-foot { position: relative; margin-top: clamp(64px, 10vh, 120px); border-top: 1px solid var(--line); padding: 28px var(--gut) 96px; color: var(--dim); font-size: 15px; }
+.fesi-lab-foot p { max-width: 80ch; }
+
+/* room between steps, so each one has the plots to itself */
+@media (min-width: 961px) {
+  .fesi-lab-step { min-height: 44vh; align-content: start; }
+}
+
+/* below the split: one column, the plots come before the text that drives them */
+@media (max-width: 960px) {
+  .fesi-lab { font-size: 16.5px; }
+  /* heading, plots, sliders, then the steps */
+  .fesi-lab-module, .fesi-lab-module.is-flip { display: flex; flex-direction: column; gap: 22px; }
+  .fesi-lab-text { display: contents; }
+  .fesi-lab-text > * { order: 3; min-width: 0; }
+  .fesi-lab-text > h2, .fesi-lab-text > .fesi-lab-lead { order: 0; }
+  .fesi-lab-text > .fesi-lab-controls { order: 2; }
+  .fesi-lab-visual { position: static; height: auto; min-height: 0; order: 0; scroll-margin-top: 68px; }
+  .fesi-lab-module .fesi-lab-visual, .fesi-lab-module.is-flip .fesi-lab-visual { order: 1; align-self: stretch; }
+  .fesi-lab-module .fesi-lab-plot { flex: none; height: calc(var(--h, 1) * 190px + 40px); }
+  .fesi-lab-pair { flex: none; grid-template-columns: 1fr 1fr; }
+  .fesi-lab-bench-grid { grid-template-columns: minmax(0, 1fr); }
+  .fesi-lab-bench-grid.is-b .fesi-lab-controls, #formule .fesi-lab-controls { order: 1; }
+  .fesi-lab-bench-grid.is-b .fesi-lab-controls { order: -1; }
+  .fesi-lab-notes { columns: 1; }
+  .fesi-lab input[type="range"] { height: 40px; }
+  .fesi-lab input[type="range"]::-webkit-slider-thumb { width: 18px; height: 30px; margin-top: -13px; }
+  .fesi-lab input[type="range"]::-moz-range-thumb { width: 18px; height: 30px; }
+}
+@media (max-width: 620px) {
+  .fesi-lab-bar { gap: 16px; }
+  .fesi-lab-brand { font-size: 18px; }
+  .fesi-lab-key ul { grid-template-columns: 1fr; }
+  .fesi-lab-hero-copy { bottom: 92px; }
+  .fesi-lab-pair { grid-template-columns: 1fr; }
+  .fesi-lab-trio:not(.is-small) { grid-template-columns: 1fr 1fr; }
+  .fesi-lab-trio:not(.is-small) figure:last-child { grid-column: 1 / -1; }
+  .fesi-lab-trio.is-small { gap: 8px; }
+  .fesi-lab-trio figcaption { font-size: 12.5px; }
+  .fesi-lab-formula { grid-template-columns: 1fr; padding: 12px 14px; }
+  .fesi-lab-tools .fesi-lab-seg { flex: 1 1 100%; }
+  .fesi-lab-seg button { padding: 8px 8px; font-size: 14.5px; }
+}
+
+/* home tile: only the turning scene */
+.is-preview .fesi-lab-hero { height: 100vh; }
+.is-preview .fesi-lab-hero-copy p, .is-preview .fesi-lab-bar, .is-preview .fesi-lab-key, .is-preview .fesi-lab-module, .is-preview .fesi-lab-bench, .is-preview .fesi-lab-foot { display: none; }
+.is-preview .fesi-lab-hero-copy { bottom: 120px; max-width: 86%; }
+.is-preview .fesi-lab h1 { font-size: 9.5vw; }
+.is-preview .fesi-lab-hero-scale { font-size: 34px; bottom: 40px; }
+.is-preview .fesi-lab-hero-scale i { height: 26px; }
