@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1e2060" />
+    <title>Capolinea: automi e calcolabilità</title>
+    <meta name="description" content="Teoria degli automi e calcolabilità come una rete di linee: automi finiti, pila, macchine di Turing e problemi indecidibili, da provare passo per passo." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:ital,wght@0,400..800;1,400&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="cap" id="cap">
+      <a class="cap-skip" href="#finiti">Vai alla lezione</a>
+      <header class="cap-bar">
+        <a class="cap-brand" href="#inizio">Capolinea</a>
+        <nav class="cap-nav" aria-label="Linee">
+          <a href="#finiti" class="is-a"><b>A</b>Stati finiti</a>
+          <a href="#pila" class="is-b"><b>B</b>Pila</a>
+          <a href="#turing" class="is-c"><b>C</b>Turing</a>
+          <a href="#calcolabilita" class="is-d"><b>D</b>Calcolabilità</a>
+          <a href="#officina">Officina</a>
+          <a href="#deposito">Deposito</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="cap-hero" id="inizio" aria-labelledby="h-hero">
+          <svg id="heroMap" role="img" aria-label="Automa con nove stati disegnato come una mappa: la lettera a porta a destra, la lettera b porta in basso, il capolinea è in fondo a destra."></svg>
+          <div class="cap-hero-copy">
+            <h1 id="h-hero">Ogni parola è un viaggio</h1>
+            <p>Un automa legge una lettera e cambia stazione. Questo accetta una parola solo se contiene almeno due a e almeno due b. Scrivine una e guarda dove scende.</p>
+          </div>
+          <div class="cap-hero-desk">
+            <output class="cap-hero-word" id="heroWord" aria-live="polite"></output>
+            <p class="cap-hero-say" id="heroSay" role="status"></p>
+            <div class="cap-hero-keys">
+              <button type="button" class="cap-key is-a" id="heroA" aria-label="Leggi una a">a</button>
+              <button type="button" class="cap-key is-b" id="heroB" aria-label="Leggi una b">b</button>
+              <button type="button" class="cap-btn is-light" id="heroNew">Ricomincia</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="cap-intro" aria-labelledby="h-intro">
+          <h2 id="h-intro">Quattro linee, una domanda</h2>
+          <p class="cap-lead">Che cosa si può calcolare, e che cosa no? Si parte da macchine con pochissima memoria e se ne aggiunge un po' a ogni cambio. L'ultima linea arriva dove nessuna macchina passa.</p>
+          <ul class="cap-legend">
+            <li class="is-a"><b>A</b><span><strong>Stati finiti</strong>La memoria è solo lo stato in cui ti trovi.</span></li>
+            <li class="is-b"><b>B</b><span><strong>Automi a pila</strong>Si aggiunge un binario morto: entra ed esce da un lato solo.</span></li>
+            <li class="is-c"><b>C</b><span><strong>Macchine di Turing</strong>Un nastro infinito, da leggere e riscrivere in due direzioni.</span></li>
+            <li class="is-d"><b>D</b><span><strong>Calcolabilità</strong>Le domande a cui nessun algoritmo risponde sempre.</span></li>
+          </ul>
+          <p class="cap-small">Definizioni, esempi e notazione sono quelli delle slide del corso; gli esercizi citati vengono dalle prove scritte 2022–2026. <em class="cap-extra">Oltre le slide</em> segna ciò che nel materiale non c'è.</p>
+        </section>
+
+        <!-- ================= A ================= -->
+        <section class="cap-mod is-a" id="finiti" aria-labelledby="h-a">
+          <header class="cap-head">
+            <h2 id="h-a"><b aria-hidden="true">A</b>Automi a stati finiti</h2>
+            <p class="cap-lead">Una macchina che ricorda soltanto in quale stato si trova. Basta per riconoscere molti linguaggi, e si vede bene dove smette di bastare.</p>
+          </header>
+          <div class="cap-split">
+            <div class="cap-route">
+              <article class="cap-step" data-step="panel:corsa,fa:zero">
+                <h3>Una lettera, una mossa</h3>
+                <p>Un automa deterministico (DFA) è una quintupla: stati, alfabeto, funzione di transizione totale, stato iniziale, stati finali.</p>
+                <div data-tex="\mathcal M=\langle Q,\Sigma,\delta,q_0,F\rangle,\qquad \delta:Q\times\Sigma\to Q" data-block></div>
+                <p>La configurazione è la coppia (stato, parola ancora da leggere). A ogni passo si consuma un simbolo: <span data-tex="\langle q,\sigma u\rangle\to\langle\delta(q,\sigma),u\rangle"></span>. Questo automa accetta le parole con almeno uno 0.</p>
+                <button type="button" class="cap-try">Fai partire 1101</button>
+              </article>
+              <article class="cap-step" data-step="panel:corsa,fa:penultimo">
+                <h3>Scommettere sul futuro</h3>
+                <p>Nell'automa non deterministico (NFA) da uno stato si può andare in un insieme di stati, anche vuoto: <span data-tex="\delta:Q\times\Sigma\to\wp(Q)"></span>. La parola è accettata se <em>almeno una</em> corsa finisce in uno stato finale.</p>
+                <p>Qui il penultimo simbolo deve essere 0. A ogni 0 il treno si sdoppia: uno resta in <span data-tex="q_0"></span>, l'altro scommette che quello fosse il penultimo.</p>
+                <button type="button" class="cap-try">Fai partire 0101</button>
+              </article>
+              <article class="cap-step" data-step="panel:corsa,fa:rabin">
+                <h3>Tanti treni, una stazione sola</h3>
+                <p>Il non determinismo non aggiunge potenza. Teorema di Rabin-Scott: ogni NFA ha un DFA equivalente, i cui stati sono <em>insiemi</em> di stati dell'NFA.</p>
+                <div data-tex="\delta_D(q_D,\sigma)=\bigcup_{q\in q_D}\delta_N(q,\sigma),\qquad F_D=\{q_D\mid q_D\cap F_N\neq\emptyset\}" data-block></div>
+                <p>I due automi leggono la stessa parola: lo stato acceso sotto è sempre l'insieme degli stati accesi sopra.</p>
+                <button type="button" class="cap-try">Confronta le due corse</button>
+              </article>
+              <article class="cap-step" data-step="panel:min,giro:3">
+                <h3>Togliere le stazioni inutili</h3>
+                <p>Due stati sono indistinguibili se da lì le stesse parole portano all'accettazione. Si parte da due classi, finali e non finali, e si dividono finché nessun simbolo separa più due stati della stessa classe.</p>
+                <p>È l'esercizio 1 di quasi ogni prova. Questo automa dà le stesse partizioni della soluzione di luglio 2026: tre giri e otto stati diventano cinque.</p>
+                <button type="button" class="cap-try">Esegui i tre giri</button>
+              </article>
+              <article class="cap-step" data-step="panel:pump,i:2">
+                <h3>Il limite: un anello nella corsa</h3>
+                <p>Con <span data-tex="n"></span> stati, una parola lunga almeno <span data-tex="n"></span> passa due volte dalla stessa stazione. Quel giro si può ripetere o saltare, e l'automa non se ne accorge. È il pumping lemma:</p>
+                <div data-tex="z=uvw,\quad |uv|\le n,\quad |v|>0,\quad \forall i\ge 0.\;uv^iw\in L" data-block></div>
+                <p>In <span data-tex="0^n1^n"></span> l'anello contiene solo zeri. Un giro in più e zeri e uni non tornano: quindi <span data-tex="\{0^m1^m\mid m\ge 0\}"></span> non è regolare.</p>
+                <button type="button" class="cap-try">Fai un giro in più</button>
+              </article>
+
+              <div class="cap-proofs">
+                <details>
+                  <summary>Perché Rabin-Scott funziona</summary>
+                  <p>Si prova per induzione sulla lunghezza di <span data-tex="u"></span> che <span data-tex="\hat\delta_D(\{q_0\},u)=\hat\delta_N(q_0,u)"></span>.</p>
+                  <p>Base: entrambi valgono <span data-tex="\{q_0\}"></span>. Passo, per la parola <span data-tex="u\sigma"></span>:</p>
+                  <div data-tex="\hat\delta_D(\{q_0\},u\sigma)=\delta_D(\hat\delta_D(\{q_0\},u),\sigma)\overset{\text{ind.}}{=}\delta_D(\hat\delta_N(q_0,u),\sigma)=\!\!\bigcup_{q\in\hat\delta_N(q_0,u)}\!\!\delta_N(q,\sigma)=\hat\delta_N(q_0,u\sigma)" data-block></div>
+                  <p>Poi <span data-tex="u"></span> è accettata dal DFA se e solo se quell'insieme incontra <span data-tex="F_N"></span>, che è la condizione di accettazione dell'NFA.</p>
+                  <p>Gli stati possibili sono <span data-tex="2^{|Q|}"></span>, ma si costruiscono solo quelli raggiungibili da <span data-tex="\{q_0\}"></span>. Se compare <span data-tex="\emptyset"></span> serve anche lui: è lo stato morto, e dimenticarlo toglie punti.</p>
+                </details>
+                <details>
+                  <summary>Mosse silenti ed espressioni regolari</summary>
+                  <p>Un <span data-tex="\varepsilon"></span>-NFA può cambiare stato senza leggere. Si ragiona sulla <span data-tex="\varepsilon\text{-closure}(q)"></span>, gli stati raggiungibili con sole mosse silenti, e si torna a un NFA ponendo <span data-tex="\delta(q,\sigma)=\hat\delta_\varepsilon(q,\sigma)"></span>.</p>
+                  <p>Da un'espressione regolare si costruisce un <span data-tex="\varepsilon"></span>-NFA per induzione: un pezzo per <span data-tex="\emptyset,\varepsilon,\sigma"></span>, poi unione, concatenazione e stella collegano i pezzi con mosse silenti. DFA, NFA, <span data-tex="\varepsilon"></span>-NFA ed espressioni regolari descrivono quindi la stessa classe. Nell'Officina puoi fare tutto il percorso.</p>
+                  <p>Attenzione alle identità: <span data-tex="r^*(r+s)^*=(r+s)^*"></span> è vera, <span data-tex="(r+s)^*=r^*+s^*"></span> è falsa (manca <span data-tex="rs"></span>).</p>
+                </details>
+                <details>
+                  <summary>Come si scrive la prova con il pumping lemma</summary>
+                  <ol>
+                    <li>Sia <span data-tex="n"></span> <em>arbitrario</em>: non si sceglie.</li>
+                    <li>Scegli <span data-tex="z\in L"></span> con <span data-tex="|z|\ge n"></span>, dipendente da <span data-tex="n"></span>.</li>
+                    <li>Considera <em>ogni</em> scomposizione con <span data-tex="|uv|\le n"></span> e <span data-tex="v\neq\varepsilon"></span>. Se i casi sono due, vanno trattati entrambi.</li>
+                    <li>Trova un <span data-tex="i"></span> per cui <span data-tex="uv^iw\notin L"></span>.</li>
+                  </ol>
+                  <p>Luglio 2026, <span data-tex="L=\{a^nb^m\mid n>0,\,m>2n\}"></span>: si prende <span data-tex="a^nb^{2n+1}"></span>. Allora <span data-tex="v"></span> è fatta di sole a, e in <span data-tex="uv^2w"></span> ci sono almeno <span data-tex="n+1"></span> a ma ancora <span data-tex="2n+1<2(n+1)"></span> b.</p>
+                </details>
+              </div>
+            </div>
+
+            <div class="cap-stage">
+              <div class="cap-panel" data-panel="corsa" id="faPanel">
+                <div class="cap-graphs"><figure id="faTop"><figcaption></figcaption><svg></svg></figure><figure id="faLow" hidden><figcaption></figcaption><svg></svg></figure></div>
+                <div class="cap-tape" id="faTape" aria-hidden="true"></div>
+                <p class="cap-say" id="faSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="faPlay">Parti</button>
+                  <button type="button" class="cap-btn is-line" id="faStep">Un passo</button>
+                  <label class="cap-field">Parola <input id="faWord" autocomplete="off" spellcheck="false" maxlength="16" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="min" hidden>
+                <div class="cap-graphs"><figure><figcaption id="minCap"></figcaption><svg id="minSvg"></svg></figure></div>
+                <div class="cap-classes" id="minClasses"></div>
+                <p class="cap-say" id="minSay" role="status"></p>
+                <div class="cap-tools">
+                  <label class="cap-range">Giro <output></output><input type="range" id="minRound" min="0" max="4" step="1" value="0" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="pump" hidden>
+                <svg id="pumpSvg" class="cap-pump" role="img" aria-label="Corsa dell'automa su zero alla n uno alla n, con un anello ripetuto i volte"></svg>
+                <p class="cap-word" id="pumpWord"></p>
+                <p class="cap-say" id="pumpSay" role="status"></p>
+                <div class="cap-tools is-three">
+                  <label class="cap-range">Inizio |u| <output></output><input type="range" id="pumpU" min="0" max="4" step="1" value="1" /></label>
+                  <label class="cap-range">Anello |v| <output></output><input type="range" id="pumpV" min="1" max="5" step="1" value="2" /></label>
+                  <label class="cap-range">Giri i <output></output><input type="range" id="pumpI" min="0" max="4" step="1" value="1" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= B ================= -->
+        <section class="cap-mod is-b is-flip" id="pila" aria-labelledby="h-b">
+          <header class="cap-head">
+            <h2 id="h-b"><b aria-hidden="true">B</b>Automi a pila</h2>
+            <p class="cap-lead">Un binario morto accanto alla linea: i vagoni ci entrano uno dopo l'altro e possono uscire solo in ordine inverso. È abbastanza per contare.</p>
+          </header>
+          <div class="cap-split">
+            <div class="cap-route">
+              <article class="cap-step" data-step="panel:pda,pda:centro">
+                <h3>Mettere da parte, riprendere</h3>
+                <p>A ogni mossa l'automa legge un simbolo (o nessuno), toglie la cima <span data-tex="X"></span> della pila e al suo posto mette una stringa, anche vuota:</p>
+                <div data-tex="\delta:Q\times(\Sigma\cup\{\varepsilon\})\times\Gamma\to\wp_F(Q\times\Gamma^*)" data-block></div>
+                <p>Accetta quando la parola è finita e la pila è vuota. Per <span data-tex="wcw^R"></span> carica fino alla c, poi scarica confrontando: l'ultimo vagone entrato è il primo simbolo da ritrovare.</p>
+                <button type="button" class="cap-try">Fai partire abbcbba</button>
+              </article>
+              <article class="cap-step" data-step="panel:bets,word:abba">
+                <h3>Senza cartello bisogna indovinare</h3>
+                <p>In <span data-tex="ww^R"></span> manca la c che segna la metà. L'automa può cominciare a scaricare in qualunque momento, con una mossa silente. Una sola scelta è giusta, e basta quella.</p>
+                <p>Qui il non determinismo serve davvero: gli automi a pila deterministici sono strettamente meno potenti.</p>
+                <button type="button" class="cap-try">Prova tutte le scommesse</button>
+              </article>
+              <article class="cap-step" data-step="panel:pda,pda:pari">
+                <h3>La grammatica sulla pila</h3>
+                <p>Automi a pila e grammatiche libere da contesto descrivono gli stessi linguaggi. In forma normale di Greibach ogni produzione <span data-tex="X::=\sigma\gamma"></span> diventa la mossa <span data-tex="\langle q,\gamma\rangle\in\delta(q,\sigma,X)"></span>.</p>
+                <div data-tex="S::=aB\mid bA\qquad A::=aS\mid bAA\mid a\qquad B::=bS\mid aBB\mid b" data-block></div>
+                <p>Genera le parole non vuote con tante a quante b. La pila contiene sempre la parte di derivazione ancora da espandere.</p>
+                <button type="button" class="cap-try">Deriva aabbab</button>
+              </article>
+
+              <div class="cap-proofs">
+                <details>
+                  <summary>Grammatiche e induzione strutturale</summary>
+                  <p>Una grammatica <span data-tex="\langle T,N,P,S\rangle"></span> genera <span data-tex="L(G)=\{u\in T^*\mid S\to^*u\}"></span>. Ogni produzione si legge anche come regola induttiva: se le stringhe <span data-tex="v_i"></span> sono di tipo <span data-tex="B_i"></span>, allora <span data-tex="u_0v_1u_1\dots v_nu_n"></span> è di tipo <span data-tex="A"></span>.</p>
+                  <p>Per provare che <span data-tex="S::=aSa\mid bSb\mid\varepsilon\mid a\mid b"></span> genera le palindrome servono due inclusioni. <em>Solo</em> palindrome: per induzione strutturale, se <span data-tex="u"></span> è palindroma lo sono anche <span data-tex="aua"></span> e <span data-tex="bub"></span>. <em>Tutte</em>: per induzione su <span data-tex="n"></span>, sulle palindrome lunghe <span data-tex="2n"></span> e <span data-tex="2n+1"></span>.</p>
+                </details>
+                <details>
+                  <summary>Il limite dei deterministici</summary>
+                  <p>Per pila vuota, un automa a pila deterministico non può riconoscere un linguaggio che contiene una parola e un suo prolungamento. Dopo <span data-tex="abba"></span> la pila è vuota e la corsa è finita; ma <span data-tex="abbaabba"></span> sta ancora in <span data-tex="ww^R"></span>.</p>
+                </details>
+                <details>
+                  <summary>Due precisazioni sulle slide</summary>
+                  <p>Le slide attribuiscono le computazioni infinite ai soli cicli silenti che tornano alla <em>stessa</em> configurazione. C'è anche un altro caso: con <span data-tex="\langle q,XX\rangle\in\delta(q,\varepsilon,X)"></span> la pila cresce per sempre e nessuna configurazione si ripete.</p>
+                  <p>Le forme normali di Greibach e di Chomsky, come sono scritte, non generano mai <span data-tex="\varepsilon"></span>: l'equivalenza vale a meno della parola vuota.</p>
+                </details>
+              </div>
+            </div>
+
+            <div class="cap-stage">
+              <div class="cap-panel" data-panel="pda">
+                <div class="cap-tape" id="pdaTape" aria-hidden="true"></div>
+                <div class="cap-yard">
+                  <div class="cap-yard-state"><span>Stato</span><b id="pdaState"></b><p id="pdaRule"></p><p id="pdaDerive" class="cap-derive"></p></div>
+                  <div class="cap-siding"><div id="pdaStack" class="cap-stack"></div><span>pila</span></div>
+                </div>
+                <p class="cap-say" id="pdaSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="pdaPlay">Parti</button>
+                  <button type="button" class="cap-btn is-line" id="pdaStep">Un passo</button>
+                  <label class="cap-field">Linguaggio <select id="pdaPick"></select></label>
+                  <label class="cap-field">Parola <input id="pdaWord" autocomplete="off" spellcheck="false" maxlength="14" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="bets" hidden>
+                <ol class="cap-bets" id="bets"></ol>
+                <p class="cap-say" id="betsSay" role="status"></p>
+                <div class="cap-tools">
+                  <label class="cap-field">Parola <input id="betsWord" autocomplete="off" spellcheck="false" maxlength="10" value="abba" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= C ================= -->
+        <section class="cap-mod is-c" id="turing" aria-labelledby="h-c">
+          <header class="cap-head">
+            <h2 id="h-c"><b aria-hidden="true">C</b>Macchine di Turing</h2>
+            <p class="cap-lead">Un nastro senza fine, una testina che va avanti e indietro, la possibilità di riscrivere. Nel 1936 tre modelli diversi arrivano alla stessa classe di funzioni: da allora nessuno ne ha trovata una più grande.</p>
+          </header>
+          <div class="cap-split">
+            <div class="cap-route">
+              <article class="cap-step" data-step="panel:tm,tm:zeriuni">
+                <h3>Leggere, scrivere, spostarsi</h3>
+                <p>La transizione è una funzione <em>parziale</em>: dove manca una regola, la macchina si ferma.</p>
+                <div data-tex="\delta:Q\times\Gamma\to Q\times\Gamma\times\{L,R\}" data-block></div>
+                <p>La configurazione <span data-tex="\langle\alpha,q,\beta\rangle"></span> tiene solo la parte interessante del nastro, e la testina è sul primo simbolo di <span data-tex="\beta"></span>. Questa macchina cancella uno 0 a sinistra e un 1 a destra finché non resta niente: riconosce <span data-tex="0^n1^n"></span>.</p>
+                <button type="button" class="cap-try">Fai partire 000111</button>
+              </article>
+              <article class="cap-step" data-step="panel:tm,tm:doppio">
+                <h3>Calcolare una funzione</h3>
+                <p>Prova di giugno 2026: calcolare <span data-tex="f(x)=2x+1"></span> in unario. A parole: per ogni 1 dell'input, marcalo con X e aggiungi una Y in fondo. Finiti gli 1, aggiungi un ultimo 1 e trasforma tutte le marche in 1.</p>
+                <p>La spiegazione a parole è richiesta, e conviene scriverla prima delle regole.</p>
+                <button type="button" class="cap-try">Calcola f(3)</button>
+              </article>
+              <article class="cap-step" data-step="panel:mu,x:49">
+                <h3>Cercare senza sapere se c'è</h3>
+                <p>Le funzioni ricorsive primitive si costruiscono con zero, successore, proiezioni, composizione e ricorsione primitiva. Sono come programmi con soli cicli <code>for</code>: terminano sempre. La minimizzazione aggiunge il <code>while</code>:</p>
+                <div data-tex="\mu f(x)=\min\{z\mid f(x,z)=0\,\wedge\,\forall z'\!<z.\;f(x,z')\!\downarrow\}" data-block></div>
+                <p>Con <span data-tex="f(x,z)=|x-z^2|"></span> si cerca la radice di un quadrato perfetto. Se <span data-tex="x"></span> non lo è, la ricerca non finisce. Prova 50.</p>
+                <button type="button" class="cap-try">Cerca la radice di 49</button>
+              </article>
+              <article class="cap-step" data-step="panel:pair,p:17">
+                <h3>Tutto è un numero</h3>
+                <p>Le coppie di naturali si mettono in fila percorrendo le diagonali, e il posto in fila si calcola:</p>
+                <div data-tex="pair(x,y)=\tfrac12(x+y)(x+y+1)+x" data-block></div>
+                <p>Iterando si codificano terne, liste e quindi programmi. Ogni numero diventa il codice di un algoritmo: <span data-tex="M_0,M_1,M_2,\dots"></span> e <span data-tex="\varphi_x"></span> è la funzione calcolata da <span data-tex="M_x"></span>.</p>
+                <button type="button" class="cap-try">Vai alla coppia numero 17</button>
+              </article>
+
+              <div class="cap-proofs">
+                <details>
+                  <summary>Perché le ricorsive primitive non bastano</summary>
+                  <p>Supponi che esista <span data-tex="\varphi_U"></span> ricorsiva primitiva capace di eseguire tutte le altre, e considera <span data-tex="g(x)=\varphi_U(x,x)+1"></span>. Anche <span data-tex="g"></span> è ricorsiva primitiva, quindi ha un codice <span data-tex="z"></span>:</p>
+                  <div data-tex="g(z)=\varphi_U(z,z)+1=g(z)+1" data-block></div>
+                  <p>Nessun numero è uguale al suo successore. L'assurdo sparisce solo se <span data-tex="g(z)"></span> può essere indefinito: <em>un modello universale calcola per forza funzioni parziali</em>.</p>
+                </details>
+                <details>
+                  <summary>Il predicato T e la macchina universale</summary>
+                  <p>Eseguire <span data-tex="M_x"></span> su <span data-tex="y"></span> per <span data-tex="k"></span> passi è ricorsivo primitivo: basta un ciclo limitato. Il predicato di Kleene <span data-tex="T(x,y,k)=1"></span> dice se entro <span data-tex="k"></span> passi la corsa è finita. Con una sola minimizzazione si ottiene la macchina universale:</p>
+                  <div data-tex="\varphi_U(x,y)=run\big(x,\,y,\,\mu\overline T(x,y)\big),\qquad \overline T=\overline{sg}(T)" data-block></div>
+                  <p>Serve anche la proprietà dei parametri (s-m-n): da <span data-tex="g(x,y)"></span> calcolabile si ottiene una <span data-tex="f"></span> totale e calcolabile con <span data-tex="\varphi_{f(x)}(y)=g(x,y)"></span>. È un programma che scrive programmi, e regge tutte le riduzioni della linea D.</p>
+                </details>
+                <details>
+                  <summary>Esercizio tipo: mostrare che è ricorsiva primitiva</summary>
+                  <p>Luglio 2026: <span data-tex="posAll_f(x,a,b)"></span> vale 1 se <span data-tex="f(x,y)>0"></span> per ogni <span data-tex="y\in[a,b)"></span>. Ricorsione sul terzo argomento:</p>
+                  <div data-tex="\begin{aligned}posAll_f(x,a,Z)&=\underline1\\ posAll_f(x,a,S(b))&=if\big(leq(S(b),a),\,\underline1,\,and(pos(f(x,b)),\,posAll_f(x,a,b))\big)\end{aligned}" data-block></div>
+                  <p>Con <span data-tex="f=mod"></span>, <span data-tex="a=2"></span> e <span data-tex="b=x"></span> si ottiene il test di primalità. La chiamata ricorsiva può avere solo la forma <span data-tex="f(x_1,\dots,x_k,y)"></span>: gli altri argomenti non cambiano.</p>
+                </details>
+                <details>
+                  <summary>Due precisazioni sulle slide</summary>
+                  <p>Nella definizione di configurazione di arresto, il caso <span data-tex="\beta=X\beta'"></span> riporta «<span data-tex="\delta(q,B)"></span> indefinita»: va letto <span data-tex="\delta(q,X)"></span>.</p>
+                  <p>Le slide sugli insiemi numerabili contano lungo la diagonale con <span data-tex="y"></span>, quelle di calcolabilità con <span data-tex="x"></span>. Sono due biiezioni diverse, entrambe corrette. Qui uso la seconda.</p>
+                </details>
+              </div>
+            </div>
+
+            <div class="cap-stage">
+              <div class="cap-panel" data-panel="tm" id="tmPanel">
+                <div class="cap-reel" id="tmReel" role="img" aria-label="Nastro della macchina"></div>
+                <p class="cap-config" id="tmConfig"></p>
+                <div class="cap-rules" id="tmRules" tabindex="0" aria-label="Regole della macchina"></div>
+                <p class="cap-say" id="tmSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="tmPlay">Parti</button>
+                  <button type="button" class="cap-btn is-line" id="tmStep">Un passo</button>
+                  <label class="cap-field">Nastro <input id="tmWord" autocomplete="off" spellcheck="false" maxlength="16" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="mu" hidden>
+                <div class="cap-mu" id="muGrid" aria-hidden="true"></div>
+                <p class="cap-say" id="muSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="muPlay">Cerca</button>
+                  <label class="cap-range">x <output></output><input type="range" id="muX" min="0" max="100" step="1" value="49" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="pair" hidden>
+                <svg id="pairSvg" class="cap-grid" role="img" aria-label="Coppie di naturali numerate lungo le diagonali"></svg>
+                <p class="cap-say" id="pairSay" role="status"></p>
+                <div class="cap-tools">
+                  <label class="cap-range">Posto in fila p <output></output><input type="range" id="pairP" min="0" max="54" step="1" value="0" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= D ================= -->
+        <section class="cap-mod is-d is-flip" id="calcolabilita" aria-labelledby="h-d">
+          <header class="cap-head">
+            <h2 id="h-d"><b aria-hidden="true">D</b>Calcolabilità</h2>
+            <p class="cap-lead">Aspetti un treno che non si vede. È in ritardo, o non è mai partito? Stando in banchina non puoi saperlo, e questa è la ragione di quasi tutto ciò che segue.</p>
+          </header>
+          <div class="cap-split">
+            <div class="cap-route">
+              <article class="cap-step" data-step="panel:diag">
+                <h3>Il tabellone impossibile</h3>
+                <p>In riga i programmi, in colonna gli input. Se il problema della fermata fosse decidibile potremmo riempire la tabella e costruire <span data-tex="g"></span>, che fa il contrario della diagonale:</p>
+                <div data-tex="g(x)=\begin{cases}\uparrow&\text{se }\varphi_x(x)\downarrow\\ 0&\text{se }\varphi_x(x)\uparrow\end{cases}" data-block></div>
+                <p>Ma <span data-tex="g"></span> sarebbe un programma, quindi una riga <span data-tex="z"></span> della tabella. Nella casella <span data-tex="(z,z)"></span> dovrebbe fermarsi se e solo se non si ferma. Cambia le caselle come vuoi: il conflitto resta.</p>
+                <button type="button" class="cap-try">Cerca la riga di g</button>
+              </article>
+              <article class="cap-step" data-step="panel:post,x:50,modo:seq">
+                <h3>Due treni, uno arriva di sicuro</h3>
+                <p><strong>Ricorsivo</strong>: un algoritmo risponde sempre, 1 o 0. <strong>Ricorsivamente enumerabile</strong> (r.e.): risponde 1 se <span data-tex="x\in A"></span>, altrimenti non termina.</p>
+                <p>Teorema di Post: <span data-tex="A"></span> è ricorsivo se e solo se <span data-tex="A"></span> e <span data-tex="\overline A"></span> sono r.e. Ma attenzione: se fai girare prima l'uno e poi l'altro, puoi aspettare per sempre il primo. Vanno alternati, un passo a testa.</p>
+                <button type="button" class="cap-try">Prova in sequenza con 50</button>
+              </article>
+              <article class="cap-step" data-step="panel:zig,prog:tre,modo:zig">
+                <h3>Infiniti binari, un solo controllore</h3>
+                <p>«<span data-tex="M_x"></span> termina su qualche input»: <span data-tex="\{x\mid\exists y.\,\varphi_x(y)\downarrow\}"></span>. Provare gli input uno alla volta blocca alla prima corsa infinita. La tecnica a zig-zag percorre le coppie (input <span data-tex="y"></span>, passi <span data-tex="k"></span>) in diagonale: ogni coppia arriva, prima o poi.</p>
+                <p>Serve quando gli input sono infiniti. Per un numero finito di condizioni tutte da soddisfare, come <span data-tex="\{1,2,3\}\subseteq W_x"></span>, basta eseguirle in sequenza.</p>
+                <button type="button" class="cap-try">Percorri le diagonali</button>
+              </article>
+              <article class="cap-step" data-step="panel:rid,caso:tre,x:si">
+                <h3>Trasferire l'impossibile</h3>
+                <p><span data-tex="P\le Q"></span> se c'è una <span data-tex="f"></span> totale e calcolabile con <span data-tex="x\in P\iff f(x)\in Q"></span>. Chi sapesse decidere <span data-tex="Q"></span> saprebbe decidere <span data-tex="P"></span>; quindi se <span data-tex="P"></span> non è ricorsivo (o non è r.e.), non lo è nemmeno <span data-tex="Q"></span>.</p>
+                <p>In pratica <span data-tex="f"></span> scrive un programma che dentro esegue <span data-tex="M_x(x)"></span>. Il punto di partenza è <span data-tex="\mathcal K=\{x\mid\varphi_x(x)\downarrow\}"></span>.</p>
+                <button type="button" class="cap-try">Riduci da K</button>
+              </article>
+              <article class="cap-step" data-step="panel:mappa">
+                <h3>Dove sta ogni problema</h3>
+                <p>Teorema di Rice: una proprietà <em>estensionale</em> (dipende solo da <span data-tex="\varphi_x"></span>, non da come è scritto il programma) e non banale non è mai ricorsiva. Nessuno strumento può verificarla per tutti i programmi.</p>
+                <p>Metti al loro posto gli insiemi chiesti nelle prove. Regola pratica: <span data-tex="\exists"></span> porta verso gli r.e., <span data-tex="\forall"></span> sugli input verso i complementari, e insieme escono dalla mappa.</p>
+                <button type="button" class="cap-try">Apri la mappa</button>
+              </article>
+
+              <div class="cap-proofs">
+                <details>
+                  <summary>Dimostrazione di Rice con il teorema di ricorsione</summary>
+                  <p>Primo teorema di ricorsione (Kleene, 1938): per ogni <span data-tex="f"></span> totale calcolabile esiste <span data-tex="e"></span> con <span data-tex="\varphi_e=\varphi_{f(e)}"></span>. Nessuna trasformazione di programmi cambia il comportamento di tutti.</p>
+                  <p>Sia <span data-tex="A"></span> estensionale, non banale e, per assurdo, ricorsivo. Prendi <span data-tex="a\in A"></span>, <span data-tex="b\notin A"></span> e definisci <span data-tex="f(x)=b"></span> se <span data-tex="x\in A"></span>, <span data-tex="f(x)=a"></span> altrimenti. È totale e calcolabile, quindi ha un punto fisso <span data-tex="e"></span>:</p>
+                  <div data-tex="e\in A\Rightarrow\varphi_e=\varphi_b\Rightarrow e\notin A,\qquad e\notin A\Rightarrow\varphi_e=\varphi_a\Rightarrow e\in A" data-block></div>
+                </details>
+                <details>
+                  <summary>Dimostrazione del primo teorema di ricorsione</summary>
+                  <p>La funzione <span data-tex="g(x,y)=\varphi_{\varphi_x(x)}(y)"></span> è calcolabile; per la proprietà dei parametri c'è <span data-tex="h"></span> totale con <span data-tex="\varphi_{h(x)}(y)=g(x,y)"></span>. Anche <span data-tex="f\circ h"></span> è calcolabile: sia <span data-tex="z"></span> un suo codice. Allora <span data-tex="e=h(z)"></span> funziona:</p>
+                  <div data-tex="\varphi_{h(z)}=\varphi_{\varphi_z(z)}=\varphi_{f(h(z))}" data-block></div>
+                  <p>Il secondo teorema ne segue: per ogni <span data-tex="f(x,y)"></span> calcolabile parziale esiste <span data-tex="e"></span> con <span data-tex="\varphi_e(y)=f(e,y)"></span>. Un programma può usare il proprio codice. Con <span data-tex="f(x,y)=x"></span> si ottiene un programma che stampa sé stesso.</p>
+                  <p>Serve anche a mostrare che <span data-tex="\mathcal K"></span> <em>non</em> è estensionale: esiste <span data-tex="e"></span> che termina solo su <span data-tex="e"></span>, e un altro codice della stessa funzione non sta in <span data-tex="\mathcal K"></span>. Quindi a <span data-tex="\mathcal K"></span> Rice non si applica.</p>
+                </details>
+                <details>
+                  <summary>Quattro modi di dire «r.e.»</summary>
+                  <p>Per <span data-tex="A\subseteq\mathbb N"></span> sono equivalenti:</p>
+                  <ol>
+                    <li><span data-tex="A"></span> è ricorsivamente enumerabile;</li>
+                    <li><span data-tex="A=dom(f)"></span> per una <span data-tex="f"></span> calcolabile parziale (da qui <span data-tex="W_x=dom(\varphi_x)"></span>);</li>
+                    <li><span data-tex="A=\emptyset"></span> oppure <span data-tex="A=img(f)"></span> con <span data-tex="f"></span> calcolabile totale;</li>
+                    <li><span data-tex="A"></span> è finito oppure <span data-tex="A=img(f)"></span> con <span data-tex="f"></span> totale iniettiva.</li>
+                  </ol>
+                  <p>Se <span data-tex="f"></span> si può scegliere strettamente crescente, <span data-tex="A"></span> è ricorsivo: superato <span data-tex="x"></span>, si può smettere di cercare.</p>
+                </details>
+                <details>
+                  <summary>Operazioni che conservano la proprietà</summary>
+                  <table class="cap-table">
+                    <thead><tr><th></th><th>Ricorsivi</th><th>R.e.</th></tr></thead>
+                    <tbody>
+                      <tr><th>Unione di due</th><td>sì</td><td>sì, alternando</td></tr>
+                      <tr><th>Intersezione di due</th><td>sì</td><td>sì, in sequenza</td></tr>
+                      <tr><th>Complemento</th><td>sì</td><td>no</td></tr>
+                      <tr><th>Unione numerabile effettiva</th><td>no</td><td>sì, a zig-zag</td></tr>
+                      <tr><th>Intersezione numerabile effettiva</th><td>no</td><td>no</td></tr>
+                    </tbody>
+                  </table>
+                  <p>Il controesempio per l'ultima riga è la totalità: <span data-tex="\mathcal T=\bigcap_y\{x\mid\varphi_x(y)\downarrow\}"></span> non è r.e.</p>
+                </details>
+                <details>
+                  <summary>Correttezza dei programmi</summary>
+                  <p>Fissata una specifica <span data-tex="f"></span>, i programmi corretti sono <span data-tex="\mathcal E_f=\{x\mid\varphi_x=f\}"></span>. Per Rice non è mai ricorsivo, e va anche peggio:</p>
+                  <table class="cap-table">
+                    <thead><tr><th>Dominio di f</th><th><span data-tex="\mathcal E_f"></span></th><th><span data-tex="\overline{\mathcal E_f}"></span></th></tr></thead>
+                    <tbody>
+                      <tr><th>vuoto</th><td>non r.e.</td><td>r.e.</td></tr>
+                      <tr><th>finito, non vuoto</th><td>non r.e.</td><td>non r.e.</td></tr>
+                      <tr><th>infinito</th><td>non r.e.</td><td>non r.e.</td></tr>
+                    </tbody>
+                  </table>
+                  <p>Una svista nelle slide: il test di parità è scritto <code>(x &amp; 2) == 0</code>, che guarda il secondo bit. Per 2 risponde «dispari». Va letto <code>x % 2</code>.</p>
+                </details>
+              </div>
+            </div>
+
+            <div class="cap-stage">
+              <div class="cap-panel" data-panel="diag">
+                <div class="cap-diag" id="diag"></div>
+                <p class="cap-say" id="diagSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="diagTry">Cerca la riga di g</button>
+                  <button type="button" class="cap-btn is-line" id="diagMix">Altri programmi</button>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="post" hidden>
+                <div class="cap-board" id="postBoard"></div>
+                <p class="cap-say" id="postSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="postPlay">Parti</button>
+                  <div class="cap-seg" id="postMode" role="group" aria-label="Come eseguire"><button type="button" data-v="seq" aria-pressed="true">In sequenza</button><button type="button" data-v="alt" aria-pressed="false">Alternati</button></div>
+                  <label class="cap-range">x <output></output><input type="range" id="postX" min="0" max="100" step="1" value="50" /></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="zig" hidden>
+                <svg id="zigSvg" class="cap-grid" role="img" aria-label="Coppie input e passi visitate dal controllore"></svg>
+                <p class="cap-say" id="zigSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="zigPlay">Parti</button>
+                  <div class="cap-seg" id="zigMode" role="group" aria-label="Ordine di visita"><button type="button" data-v="riga" aria-pressed="false">Un input alla volta</button><button type="button" data-v="zig" aria-pressed="true">Zig-zag</button></div>
+                  <label class="cap-field">Programma <select id="zigProg"><option value="tre">termina solo su 3, in 4 passi</option><option value="molti">termina su 2 e 6</option><option value="mai">non termina mai</option></select></label>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="rid" hidden>
+                <div class="cap-rid">
+                  <div><span>x</span><b id="ridX"></b></div>
+                  <div class="cap-rid-f"><span>f(x) è il codice di</span><pre id="ridCode"></pre></div>
+                  <div><span>Risultati su y = 0, 1, 2, 3, 4…</span><p class="cap-outs" id="ridOuts"></p></div>
+                  <div><span id="ridQ"></span><b id="ridIn"></b></div>
+                </div>
+                <p class="cap-say" id="ridSay" role="status"></p>
+                <div class="cap-tools">
+                  <label class="cap-field">Insieme Q <select id="ridPick"></select></label>
+                  <div class="cap-seg" id="ridSeg" role="group" aria-label="Scelta di x"><button type="button" data-v="si" aria-pressed="true">Mₓ(x) termina</button><button type="button" data-v="no" aria-pressed="false">Mₓ(x) non termina</button></div>
+                </div>
+              </div>
+              <div class="cap-panel" data-panel="mappa" hidden>
+                <div class="cap-quiz"><span id="quizWhen"></span><div id="quizSet"></div></div>
+                <svg id="quizMap" class="cap-mappa" viewBox="0 0 640 380"></svg>
+                <p class="cap-say is-tall" id="quizSay" role="status"></p>
+                <div class="cap-tools">
+                  <button type="button" class="cap-btn" id="quizNext">Prossimo insieme</button>
+                  <span class="cap-score" id="quizScore"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= Laboratorio A ================= -->
+        <section class="cap-lab" id="officina" aria-labelledby="h-off">
+          <header class="cap-head">
+            <h2 id="h-off">Officina degli automi</h2>
+            <p class="cap-lead">Disegna una rete, oppure falla costruire da un'espressione regolare. Poi trasformala: dopo ogni operazione l'officina controlla che il linguaggio sia rimasto lo stesso.</p>
+          </header>
+          <div class="cap-bench">
+            <div class="cap-bench-side">
+              <label class="cap-field is-wide">Parti da un esempio <select id="offPick"></select></label>
+              <form class="cap-field is-wide" id="offRegex"><label for="offRe">Oppure da un'espressione regolare</label><span class="cap-join"><input id="offRe" value="(a+b)*bc" autocomplete="off" spellcheck="false" maxlength="40" /><button class="cap-btn" type="submit">Costruisci</button></span></form>
+              <div class="cap-stack-btns">
+                <button type="button" class="cap-btn is-line" id="offEps">Togli le mosse ε</button>
+                <button type="button" class="cap-btn is-line" id="offDet">Rendi deterministico</button>
+                <button type="button" class="cap-btn is-line" id="offMin">Minimizza</button>
+                <button type="button" class="cap-btn is-line" id="offUndo" disabled>Annulla</button>
+              </div>
+              <p class="cap-say" id="offSay" role="status"></p>
+              <label class="cap-field is-wide">Regole, una per riga: stato, simboli, stato <textarea id="offText" rows="7" spellcheck="false" autocomplete="off"></textarea></label>
+              <p class="cap-small">L'asterisco segna gli stati finali, <code>eps</code> le mosse silenti. La prima riga parte dallo stato iniziale.</p>
+            </div>
+            <div class="cap-bench-main">
+              <div class="cap-graphs is-big"><figure><figcaption id="offCap"></figcaption><svg id="offSvg"></svg></figure></div>
+              <div class="cap-tools" id="offTools">
+                <button type="button" class="cap-btn is-line" id="offAdd">Aggiungi stato</button>
+                <button type="button" class="cap-btn is-line" id="offFinal" disabled>Finale sì/no</button>
+                <label class="cap-field">Simbolo <input id="offSym" value="a" maxlength="3" size="3" autocomplete="off" spellcheck="false" /></label>
+                <button type="button" class="cap-btn is-line" id="offLink" aria-pressed="false" disabled>Collega a…</button>
+                <button type="button" class="cap-btn is-line" id="offDel" disabled>Elimina</button>
+              </div>
+              <div class="cap-tape" id="offTape" aria-hidden="true"></div>
+              <p class="cap-say" id="offRunSay" role="status"></p>
+              <div class="cap-tools">
+                <button type="button" class="cap-btn" id="offPlay">Parti</button>
+                <button type="button" class="cap-btn is-line" id="offStep">Un passo</button>
+                <label class="cap-field">Parola <input id="offWord" autocomplete="off" spellcheck="false" maxlength="24" /></label>
+              </div>
+              <div class="cap-words"><span>Le parole accettate più corte</span><p id="offWords"></p></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= Laboratorio B ================= -->
+        <section class="cap-lab is-night" id="deposito" aria-labelledby="h-dep">
+          <header class="cap-head">
+            <h2 id="h-dep">Deposito Turing</h2>
+            <p class="cap-lead">Scrivi una macchina e guardane tutta la vita in un'immagine: ogni riga è il nastro a un istante, dall'alto in basso. Oppure accendi migliaia di macchine insieme e aspetta.</p>
+            <div class="cap-seg is-big" id="depTab" role="group" aria-label="Laboratorio"><button type="button" data-v="una" aria-pressed="true">Una macchina</button><button type="button" data-v="censimento" aria-pressed="false">Il censimento</button></div>
+          </header>
+
+          <div class="cap-bench" id="depUna">
+            <div class="cap-bench-side">
+              <label class="cap-field is-wide">Macchina <select id="depPick"></select></label>
+              <label class="cap-field is-wide">Regole: stato, letto, nuovo stato, scritto, L o R <textarea id="depText" rows="11" spellcheck="false" autocomplete="off"></textarea></label>
+              <label class="cap-field is-wide">Nastro iniziale <input id="depWord" autocomplete="off" spellcheck="false" maxlength="40" /></label>
+              <p class="cap-say" id="depErr" role="status"></p>
+              <div class="cap-tests" id="depTests"></div>
+            </div>
+            <div class="cap-bench-main">
+              <canvas id="depCanvas" class="cap-life" role="img" aria-label="Diagramma spazio-tempo della computazione"></canvas>
+              <p class="cap-config" id="depConfig"></p>
+              <p class="cap-say" id="depSay" role="status"></p>
+              <div class="cap-tools">
+                <button type="button" class="cap-btn" id="depPlay">Parti</button>
+                <button type="button" class="cap-btn is-line" id="depStep">Un passo</button>
+                <button type="button" class="cap-btn is-line" id="depEnd">Corri fino alla fine</button>
+                <label class="cap-range">Velocità <output></output><input type="range" id="depSpeed" min="0" max="5" step="1" value="2" /></label>
+              </div>
+              <div class="cap-key-row" id="depKey"></div>
+            </div>
+          </div>
+
+          <div class="cap-bench" id="depTutte" hidden>
+            <div class="cap-bench-side">
+              <p>Con due stati e due simboli si possono scrivere esattamente 6561 macchine, una per ogni tabella <span data-tex="\delta"></span> possibile. Partono tutte insieme da un nastro vuoto. Un quadratino diventa giallo quando la sua macchina si ferma. <em class="cap-extra">Oltre le slide.</em></p>
+              <div class="cap-field is-wide"><span>Quali macchine</span><div class="cap-seg" id="cenN" role="group" aria-label="Numero di stati"><button type="button" data-v="2" aria-pressed="true">2 stati, tutte</button><button type="button" data-v="3" aria-pressed="false">3 stati</button><button type="button" data-v="4" aria-pressed="false">4 stati</button></div></div>
+              <p class="cap-small" id="cenNote"></p>
+              <p class="cap-say is-tall" id="cenSay" role="status"></p>
+            </div>
+            <div class="cap-bench-main">
+              <canvas id="cenCanvas" class="cap-census" role="img" aria-label="Una casella per macchina: gialla se si è fermata, scura se è ancora in corsa"></canvas>
+              <div class="cap-tools">
+                <button type="button" class="cap-btn" id="cenPlay">Aspetta</button>
+                <label class="cap-range">Passi concessi <output></output><input type="range" id="cenK" min="0" max="110" step="1" value="0" /></label>
+              </div>
+              <pre class="cap-one" id="cenOne"></pre>
+            </div>
+          </div>
+        </section>
+
+        <footer class="cap-foot">
+          <p class="cap-foot-big">Alcuni treni non arrivano mai. Nessun orario può dirti quali.</p>
+          <p>Costruito sul materiale del corso di Teoria degli Automi e Calcolabilità, DIBRIS, Università di Genova. Non è una pagina ufficiale del corso. Carattere: Sofia Sans, disegnato per la segnaletica della città di Sofia.</p>
+        </footer>
+      </main>
+    </div>
+
+    <script src="../preview.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="engine.js"></script>
+    <script src="core.js"></script>
+    <script src="grafo.js"></script>
+    <script src="moduli.js"></script>
+    <script src="laboratori.js"></script>
+  </body>
+</html>
