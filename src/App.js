@@ -68,6 +68,7 @@ const more = [
   ["/vetrata", "Vetrata", <Preview name="vetrata" />],
   ["/protocol-lab", "Protocol Lab", <Preview name="protocol-lab" />],
   ["/bottoni", "Universo dei bottoni", <Preview name="bottoni" />],
+  ["/fesi", "FESI Lab", <Preview name="fesi" />],
 ];
 
 function Tile({ to, label, preview, ...props }) {
@@ -198,6 +199,7 @@ function App() {
         <Route path="/vetrata" element={<DesignFrame name="vetrata" title="Vetrata" />} />
         <Route path="/protocol-lab" element={<DesignFrame name="protocol-lab" title="Protocol Lab" />} />
         <Route path="/bottoni" element={<DesignFrame name="bottoni" title="Universo dei bottoni" />} />
+        <Route path="/fesi" element={<DesignFrame name="fesi" title="FESI Lab" />} />
         <Route path="/contact"element={<Contact />} />
         <Route path="/resources" element={<Resources />} />
         <Route
