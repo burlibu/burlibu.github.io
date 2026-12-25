@@ -25,6 +25,11 @@ function Preview({ name }) {
   );
 }
 
+// Still picture for a tile that links outside the app (no ?preview page to embed)
+function Cover({ name }) {
+  return <img className="bento-cover" src={`${process.env.PUBLIC_URL}/tiles/${name}.jpg`} alt="" loading="lazy" />;
+}
+
 // [col, row, route, label, preview]; external routes are plain links
 const tiles = [
   [0, 0, "/wind", "Mediterranean Drift", <Preview name="wind" />],
@@ -70,6 +75,7 @@ const more = [
   ["/bottoni", "Universo dei bottoni", <Preview name="bottoni" />],
   ["/fesi", "FESI Lab", <Preview name="fesi" />],
   ["/capolinea", "Capolinea", <Preview name="capolinea" />],
+  ["https://burlibu.github.io/RogueLike/", "RogueLike", <Cover name="roguelike" />],
 ];
 
 function Tile({ to, label, preview, ...props }) {
