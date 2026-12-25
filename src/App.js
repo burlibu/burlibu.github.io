@@ -44,6 +44,7 @@ const tiles = [
 
 // [route, label, preview]; overflow tiles once the 3x3 bento is full, shown below it
 const more = [
+  ["https://burlibu.github.io/RogueLike/", "RogueLike", <Cover name="roguelike" />],
   ["/futuro", "Futuro", <Preview name="futuro" />],
   ["/stagger", "Stagger", <Preview name="stagger" />],
   ["/osservatorio", "Osservatorio", <Preview name="osservatorio" />],
@@ -75,7 +76,6 @@ const more = [
   ["/bottoni", "Universo dei bottoni", <Preview name="bottoni" />],
   ["/fesi", "FESI Lab", <Preview name="fesi" />],
   ["/capolinea", "Capolinea", <Preview name="capolinea" />],
-  ["https://burlibu.github.io/RogueLike/", "RogueLike", <Cover name="roguelike" />],
 ];
 
 function Tile({ to, label, preview, ...props }) {
