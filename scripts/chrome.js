@@ -58,4 +58,4 @@ function chrome(args, timeoutMs = 600000) {
   });
 }
 
-module.exports = { serve, chrome };
+module.exports = { serve, chrome, findChrome };

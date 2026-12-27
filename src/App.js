@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 // HashRouter: GitHub Pages has no SPA fallback, so BrowserRouter deep links break
 import { HashRouter as Router, Routes, Route, Link } from "react-router-dom";
 import Resources from "./Resources";
@@ -10,116 +10,164 @@ const Fcq = lazy(() => import("./Fcq"));
 
 const design = (name) => `${process.env.PUBLIC_URL}/designs/${name}/index.html`;
 
-// Live preview of a standalone design; inert so clicks reach the tile link
-function Preview({ name }) {
+// Still of a tile, written by scripts/covers.js
+function Cover({ name }) {
+  return <img className="bento-cover" src={`${process.env.PUBLIC_URL}/tiles/${name}.webp`} alt="" loading="lazy" />;
+}
+
+// A standalone design in its tile: the still, and over it the real page while the tile is live.
+// Every live page shares this one's main thread, so only the tile in use gets one.
+function Preview({ name, live }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    // wait for the tile's grow to end; this also skips tiles the pointer only crosses
+    const timer = setTimeout(() => setOpen(true), 450);
+    return () => {
+      clearTimeout(timer);
+      setOpen(false);
+    };
+  }, [live]);
   return (
-    <iframe
-      className="bento-preview"
-      src={`${design(name)}?preview`}
-      title={name}
-      loading="lazy"
-      scrolling="no"
-      tabIndex={-1}
-      aria-hidden="true"
-    />
+    <>
+      <Cover name={name} />
+      {open && (
+        <iframe
+          className="bento-preview"
+          src={`${design(name)}?preview&tema=chiaro`}
+          title={name}
+          scrolling="no"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoad={(e) => e.currentTarget.classList.add("is-ready")}
+        />
+      )}
+    </>
   );
 }
 
-// Still picture for a tile that links outside the app (no ?preview page to embed)
-function Cover({ name }) {
-  return <img className="bento-cover" src={`${process.env.PUBLIC_URL}/tiles/${name}.jpg`} alt="" loading="lazy" />;
-}
+const RogueLikeFace = () => <Cover name="roguelike" />;
 
-// [col, row, route, label, preview]; external routes are plain links
-const tiles = [
-  [0, 0, "/wind", "Mediterranean Drift", <Preview name="wind" />],
-  [1, 0, "/contact", "Contatti", <ContactFace />],
-  [2, 0, "/sphere", "Sphere Marquee", <Preview name="sphere" />],
-  [0, 1, "/resources", "Resources", <ResourcesFace />],
-  [2, 1, "/graph3d", "3D Graph", <GraphFace />],
-  [0, 2, "/baroque", "Barocco", <Preview name="baroque" />],
-  [1, 2, "https://github.com/burlibu/burlibu.github.io", "GitHub", <GithubFace />],
-  [2, 2, "/valhalla", "Valhalla", <Preview name="valhalla" />],
+// [route, label, face, columns]: without a face the tile previews the design named like the route,
+// and an http route is a plain link. `columns` lists the bento columns the tile covers.
+const games = [
+  ["https://burlibu.github.io/RogueLike/", "RogueLike", RogueLikeFace, "0 1"],
+  ["/dash", "Prisma Dash", null, "2"],
+  ["/blasone", "Blasone", null, "0"],
+  ["/stelle", "Stelle Erranti", null, "1"],
+  ["/vault", "Vault", null, "2"],
+  ["/ardesia", "Ardesia", null, "0"],
+  ["/dispatch", "Fire Dispatch HQ", null, "1 2"],
 ];
 
-// [route, label, preview]; overflow tiles once the 3x3 bento is full, shown below it
-const more = [
-  ["https://burlibu.github.io/RogueLike/", "RogueLike", <Cover name="roguelike" />],
-  ["/futuro", "Futuro", <Preview name="futuro" />],
-  ["/stagger", "Stagger", <Preview name="stagger" />],
-  ["/osservatorio", "Osservatorio", <Preview name="osservatorio" />],
-  ["/caramelle", "Caramelle", <Preview name="caramelle" />],
-  ["/deco", "Art Deco", <Preview name="deco" />],
-  ["/kinetic", "Kinetic", <Preview name="kinetic" />],
-  ["/buconero", "Orizzonte degli eventi", <Preview name="buconero" />],
-  ["/manga", "Manga", <Preview name="manga" />],
-  ["/circuito", "Circuito", <Preview name="circuito" />],
-  ["/dash", "Prisma Dash", <Preview name="dash" />],
-  ["/acquerello", "Acquerello", <Preview name="acquerello" />],
-  ["/vault", "Vault", <Preview name="vault" />],
-  ["/stelle", "Stelle Erranti", <Preview name="stelle" />],
-  ["/blasone", "Blasone", <Preview name="blasone" />],
-  ["/ardesia", "Ardesia", <Preview name="ardesia" />],
-  ["/fcq", "Quantistica", <QuantumFace />],
-  ["/dispatch", "Fire Dispatch HQ", <Preview name="dispatch" />],
-  ["/biplano", "Biplano", <Preview name="biplano" />],
-  ["/fourier", "Fourier", <Preview name="fourier" />],
-  ["/castagne", "Castagne Bacci", <Preview name="castagne" />],
-  ["/benchmark", "Benchmark AI", <Preview name="benchmark" />],
-  ["/africa", "Africa", <Preview name="africa" />],
-  ["/orbit", "Orbit", <Preview name="orbit" />],
-  ["/halden", "Halden Stories", <Preview name="halden" />],
-  ["/bb84", "BB84", <Preview name="bb84" />],
-  ["/peculiar", "Peculiar Atelier", <Preview name="peculiar" />],
-  ["/vetrata", "Vetrata", <Preview name="vetrata" />],
-  ["/protocol-lab", "Protocol Lab", <Preview name="protocol-lab" />],
-  ["/bottoni", "Universo dei bottoni", <Preview name="bottoni" />],
-  ["/fesi", "FESI Lab", <Preview name="fesi" />],
-  ["/capolinea", "Capolinea", <Preview name="capolinea" />],
+const designs = [
+  ["/wind", "Mediterranean Drift"],
+  ["/contact", "Contatti", ContactFace],
+  ["/sphere", "Sphere Marquee"],
+  ["/resources", "Resources", ResourcesFace],
+  ["/graph3d", "3D Graph", GraphFace],
+  ["/baroque", "Barocco"],
+  ["https://github.com/burlibu/burlibu.github.io", "GitHub", GithubFace],
+  ["/valhalla", "Valhalla"],
+  ["/futuro", "Futuro"],
+  ["/stagger", "Stagger"],
+  ["/osservatorio", "Osservatorio"],
+  ["/caramelle", "Caramelle"],
+  ["/deco", "Art Deco"],
+  ["/kinetic", "Kinetic"],
+  ["/buconero", "Orizzonte degli eventi"],
+  ["/manga", "Manga"],
+  ["/circuito", "Circuito"],
+  ["/acquerello", "Acquerello"],
+  ["/fcq", "Quantistica", QuantumFace],
+  ["/biplano", "Biplano"],
+  ["/fourier", "Fourier"],
+  ["/castagne", "Castagne Bacci"],
+  ["/benchmark", "Benchmark AI"],
+  ["/africa", "Africa"],
+  ["/orbit", "Orbit"],
+  ["/halden", "Halden Stories"],
+  ["/bb84", "BB84"],
+  ["/peculiar", "Peculiar Atelier"],
+  ["/vetrata", "Vetrata"],
+  ["/protocol-lab", "Protocol Lab"],
+  ["/bottoni", "Universo dei bottoni"],
+  ["/fesi", "FESI Lab"],
+  ["/capolinea", "Capolinea"],
 ];
 
-function Tile({ to, label, preview, ...props }) {
+function Tile({ to, label, Face, motion, ...props }) {
+  const [active, setActive] = useState(false);
+  const live = motion && active;
+  const shared = {
+    ...props,
+    className: live ? "bento-item is-live" : "bento-item",
+    // a finger has no hover: a tap opens the tile
+    onPointerEnter: (e) => setActive(e.pointerType !== "touch"),
+    onPointerLeave: () => setActive(false),
+    onFocus: (e) => setActive(e.currentTarget.matches(":focus-visible")),
+    onBlur: () => setActive(false),
+  };
   const inner = (
     <>
-      {preview}
+      {Face ? <Face live={live} /> : <Preview name={to.slice(1)} live={live} />}
       <span className="bento-label">{label}</span>
     </>
   );
-  if (!to)
-    return (
-      <div {...props} className="bento-item is-empty" tabIndex={0}>
-        {inner}
-      </div>
-    );
   if (to.startsWith("http"))
     return (
-      <a {...props} className="bento-item" href={to} target="_blank" rel="noopener noreferrer">
+      <a {...shared} href={to} target="_blank" rel="noopener noreferrer">
         {inner}
       </a>
     );
   return (
-    <Link {...props} className="bento-item" to={to}>
+    <Link {...shared} to={to}>
       {inner}
     </Link>
   );
 }
 
+// The "Animazioni" switch of the home: the saved choice, or the system's reduced-motion setting
+const MOTION_KEY = "burlibu.animazioni";
+function useMotion() {
+  const [motion, setMotion] = useState(() => {
+    try {
+      const saved = localStorage.getItem(MOTION_KEY);
+      if (saved === "si" || saved === "no") return saved === "si";
+    } catch {} // storage blocked
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+  const toggle = () => {
+    setMotion(!motion);
+    try {
+      localStorage.setItem(MOTION_KEY, motion ? "no" : "si");
+    } catch {} // storage blocked: the choice lasts until reload
+  };
+  return [motion, toggle];
+}
+
 function Home() {
+  const [motion, toggleMotion] = useMotion();
   return (
     <main className="bento-page">
+      <header className="bento-head">
+        <h1>Burlibu</h1>
+        <p>Una collezione di esperimenti di design. Scegli una tessera.</p>
+        <button type="button" role="switch" aria-checked={motion} className="motion-switch" onClick={toggleMotion}>
+          Animazioni
+          <i aria-hidden="true" />
+        </button>
+      </header>
+      <h2 className="bento-title">Games</h2>
       <div className="bento">
-        {tiles.map(([col, row, to, label, preview]) => (
-          <Tile key={`${col}${row}`} data-col={col} data-row={row} to={to} label={label} preview={preview} />
+        {games.map(([to, label, Face, columns], i) => (
+          <Tile key={to} data-col={columns} data-row={Math.floor((i + 1) / 3)} to={to} label={label} Face={Face} motion={motion} />
         ))}
-        <div className="bento-item center-piece" data-col="1" data-row="1" tabIndex={0}>
-          <h1>Burlibu</h1>
-          <p>Una collezione di esperimenti di design. Scegli una tessera.</p>
-        </div>
       </div>
-      <p className="more-hint">Scorri per altri design ↓</p>
+      <h2 className="bento-title">Design</h2>
       <div className="bento-more">
-        {more.map(([to, label, preview], i) => (
-          <Tile key={i} to={to} label={label} preview={preview} />
+        {designs.map(([to, label, Face]) => (
+          <Tile key={to} to={to} label={label} Face={Face} motion={motion} />
         ))}
       </div>
     </main>

@@ -46,7 +46,12 @@ const qfRing = (z) => {
   return { cx, cy, rx: 30 * r, ry: 30 * r * Math.sin(QF_EL) };
 };
 
-export function QuantumFace() {
+export function QuantumFace({ live }) {
+  const svg = useRef(null);
+  useEffect(() => {
+    if (live) svg.current.unpauseAnimations();
+    else svg.current.pauseAnimations();
+  }, [live]);
   const xs = qfOrbit.map((p) => p[0].toFixed(1)).join(";"), ys = qfOrbit.map((p) => p[1].toFixed(1)).join(";");
   const lat = qfRing(Math.cos(0.95)), eq = qfRing(0);
   return (
@@ -54,7 +59,7 @@ export function QuantumFace() {
       <div className="face-qc-sheet">
         <b>Quantistica</b>
         <small>FCQ · tavole A–D</small>
-        <svg viewBox="0 0 100 100" className="face-qc-bloch">
+        <svg ref={svg} viewBox="0 0 100 100" className="face-qc-bloch">
           <circle cx="50" cy="50" r="30" className="qf-sphere" />
           <ellipse {...eq} className="qf-ring" />
           <ellipse {...lat} className="qf-ring qf-lat" />
@@ -76,8 +81,9 @@ export function QuantumFace() {
 }
 
 // Bento face for /graph3d: the real knowledge graph, projected and turning slowly
-export function GraphFace() {
+export function GraphFace({ live }) {
   const canvas = useRef(null);
+  const turn = useRef(0); // kept between runs, so the graph starts from where it stopped
   useEffect(() => {
     const c = canvas.current, ctx = c.getContext("2d");
     const n = NOTES.length;
@@ -88,7 +94,7 @@ export function GraphFace() {
       return { x: Math.cos(a) * r * j, y: y * j, z: Math.sin(a) * r * j, color: note.area >= 0 ? AREA_COLORS[note.area] : "#ffffff", hub: note.kind !== "note" };
     });
     const edges = LINKS;
-    let raf = 0, visible = true, angle = 0, last = performance.now(), W = 0, H = 0;
+    let raf = 0, last = performance.now(), W = 0, H = 0;
 
     const size = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -99,7 +105,7 @@ export function GraphFace() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     const draw = (now) => {
-      angle += Math.min(50, now - last) * 0.00018;
+      const angle = (turn.current += Math.min(50, now - last) * 0.00018);
       last = now;
       const R = Math.min(W, H) * 0.36, cx = W / 2, cy = H / 2;
       const cos = Math.cos(angle), sin = Math.sin(angle), tilt = 0.35;
@@ -134,30 +140,21 @@ export function GraphFace() {
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      if (visible) raf = requestAnimationFrame(draw);
+      if (live) raf = requestAnimationFrame(draw);
     };
 
+    // resizing clears the canvas, so a still graph is drawn again here (and the first time)
     const ro = new ResizeObserver(() => {
       size();
-      if (!visible) draw(performance.now());
+      if (!live) draw(performance.now());
     });
     ro.observe(c);
-    size();
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // only animate while the tile is on screen
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting && !reduced;
-      cancelAnimationFrame(raf);
-      last = performance.now();
-      raf = requestAnimationFrame(draw);
-    });
-    io.observe(c);
+    if (live) raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      io.disconnect();
     };
-  }, []);
+  }, [live]);
 
   return (
     <div className="face-kb" aria-hidden="true">
