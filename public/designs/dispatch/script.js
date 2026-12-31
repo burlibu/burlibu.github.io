@@ -1,10 +1,12 @@
 // Fire Dispatch HQ UI: runs the engine (game.js) on a fixed step decoupled
-// from requestAnimationFrame, draws the tactical map on a canvas (a cached
-// static layer of streets and buildings, plus fires, trucks and water on
-// top every frame), and keeps the HUD, the dispatch pop-up, the fleet cards
-// and the 112 log in sync. The loop stops while the section is off-screen.
-// ?seed=N fixes the shift; in ?preview the autopilot dispatches at 2x.
-(() => {
+// from requestAnimationFrame, hands the state to the 3D city (city.js), draws
+// the pins and name tags on a 2D canvas above it, and keeps the HUD, the
+// dispatch pop-up, the fleet cards and the 112 log in sync. The loop stops
+// while the section is off-screen. ?seed=N fixes the shift; in ?preview the
+// autopilot dispatches at 2x.
+import { createCity, iso, ground } from "./city.js";
+
+(async () => {
   const D = window.Dispatch;
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
@@ -12,17 +14,10 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const root = $("fdhq"), map = $("map"), cv = $("cv"), ctx = cv.getContext("2d");
-  const layer = document.createElement("canvas"), lctx = layer.getContext("2d");
   const pop = $("pop"), tip = $("tip"), side = $("side");
   const WORLD = { w: D.W * D.B, h: D.H * D.B };
-  const TRUCK_COLOR = { engine: "#ef4444", ladder: "#f59e0b", quick: "#cbd5e1" };
-  const LOT_STYLE = {
-    res: { fill: "#141e33", stroke: "#34445f" },
-    tower: { fill: "#1f2d4b", stroke: "#8193b3" },
-    ind: { fill: "#241f14", stroke: "#8a6219" },
-    hosp: { fill: "#10263a", stroke: "#cbd5e1" },
-  };
-  const LEVEL_COLOR = { 1: "#f59e0b", 2: "#f97316", 3: "#ef4444" };
+  const TRUCK_COLOR = { engine: "#e8261c", ladder: "#f08a00", quick: "#1d63d8" };
+  const LEVEL_COLOR = { 1: "#f5a800", 2: "#f26a12", 3: "#dc2318" };
   const THREAT = { 1: "MODERATA", 2: "ALTA", 3: "CRITICA" };
   const CODE_TEXT = { green: "CODICE VERDE", yellow: "CODICE GIALLO", red: "CODICE ROSSO" };
 
@@ -33,16 +28,26 @@
   const mins = (gameSec) => Math.max(1, Math.round((gameSec * D.CLOCK_RATE) / 60)) + " min";
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+  root.classList.toggle("is-preview", preview);
   let s, speed, acc = 0, last = 0, raf = 0, lastUi = 0, autoTick = 0, ended = false;
-  let visible = true, staticDirty = true, logShown = 0, logLen = -1;
+  let city;
+  try {
+    city = createCity($("gl"), D, { reduced });
+  } catch (e) {
+    map.classList.add("no-gl");
+    return;
+  }
+  const PHOTO = city.portraits();
+  let visible = true, logShown = 0, logLen = -1;
   let selected = null, popKey = "", hover = null, hiTruck = null, pointer = null;
   const view = { k: 1, x: 0, y: 0, fitted: true };
-  let cssW = 0, cssH = 0, dpr = 1;
+  let cssW = 0, cssH = 0, dpr = 1, inset = 0; // inset: what the printed strip covers on the right
 
   // ---------- game ----------
   function newGame() {
     const seed = +params.get("seed") || (Math.random() * 0xffff) | 0;
     s = D.create(seed);
+    city.setGame(s);
     acc = 0;
     ended = false;
     logShown = 0;
@@ -51,7 +56,6 @@
     closePop();
     buildFleet();
     setSpeed(preview ? 2 : 1);
-    staticDirty = true;
     ui();
   }
 
@@ -59,16 +63,22 @@
     speed = v;
     for (const b of document.querySelectorAll("[data-speed]")) b.setAttribute("aria-pressed", String(+b.dataset.speed === v));
     map.toggleAttribute("data-paused", v === 0);
+    $("knob").style.setProperty("--turn", { 0: -72, 1: -24, 2: 24, 4: 72 }[v] + "deg");
     last = 0;
     schedule();
   }
 
-  // ---------- view: world -> screen is world * k + (x, y) ----------
-  const sx = (wx) => wx * view.k + view.x;
-  const sy = (wy) => wy * view.k + view.y;
+  // ---------- view: screen is the isometric projection of the world * k + (x, y) ----------
+  const at = (wx, wz, h) => {
+    const [u, v] = iso(wx, wz, h);
+    return [u * view.k + view.x, v * view.k + view.y];
+  };
+  const under = (px, py, h) => ground((px - view.x) / view.k, (py - view.y) / view.k, h);
+  // the board's box on the isometric plane, its rim and the tallest roofs included
+  const BOX = { x0: iso(-36, WORLD.h + 36)[0], x1: iso(WORLD.w + 36, -36)[0], y0: iso(-36, -36, 24)[1], y1: iso(WORLD.w + 36, WORLD.h + 36, -18)[1] };
   function fitK() {
-    const pad = cssW < 560 ? 18 : 34;
-    return Math.min((cssW - pad * 2) / WORLD.w, (cssH - pad * 2 - 16) / WORLD.h);
+    const pad = cssW < 560 ? 6 : 14;
+    return Math.min((cssW - inset - pad * 2) / (BOX.x1 - BOX.x0), (cssH - pad * 2) / (BOX.y1 - BOX.y0));
   }
   function fit() {
     view.k = fitK();
@@ -76,15 +86,15 @@
     clampView();
   }
   function clampView() {
-    const w = WORLD.w * view.k, h = WORLD.h * view.k, m = 40;
-    view.x = w <= cssW ? (cssW - w) / 2 : Math.min(m, Math.max(cssW - w - m, view.x));
+    const k = view.k, w = (BOX.x1 - BOX.x0) * k, h = (BOX.y1 - BOX.y0) * k, m = 60;
+    const x = w <= cssW - inset ? (cssW - inset - w) / 2 : Math.min(m, Math.max(cssW - inset - w - m, view.x + BOX.x0 * k));
     // on a phone the city sits near the top, leaving the lower half to the docked pop-up
-    const top = cssW < 560 ? Math.min(44, cssH - h) : (cssH - h) / 2 + 6;
-    view.y = h <= cssH ? top : Math.min(m, Math.max(cssH - h - m, view.y));
-    staticDirty = true;
+    const y = h <= cssH ? (cssW < 560 ? Math.min(50, cssH - h) : (cssH - h) / 2) : Math.min(m, Math.max(cssH - h - m, view.y + BOX.y0 * k));
+    view.x = x - BOX.x0 * k;
+    view.y = y - BOX.y0 * k;
   }
   function zoomAt(px, py, f) {
-    const k = Math.min(fitK() * 5, Math.max(fitK() * 0.9, view.k * f));
+    const k = Math.min(fitK() * 6, Math.max(fitK() * 0.9, view.k * f));
     view.x = px - (px - view.x) * (k / view.k);
     view.y = py - (py - view.y) * (k / view.k);
     view.k = k;
@@ -96,353 +106,125 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     cssW = map.clientWidth;
     cssH = map.clientHeight;
-    for (const c of [cv, layer]) {
-      c.width = Math.max(1, Math.round(cssW * dpr));
-      c.height = Math.max(1, Math.round(cssH * dpr));
-    }
+    inset = innerWidth > 1000 && !preview ? $("log").offsetWidth + 24 : 0;
+    cv.width = Math.max(1, Math.round(cssW * dpr));
+    cv.height = Math.max(1, Math.round(cssH * dpr));
+    city.resize(cssW, cssH, dpr);
     if (view.fitted) fit();
     else clampView();
     pop.classList.toggle("is-docked", cssW < 560);
     schedule();
   }
 
-  // ---------- static layer: ground, streets, buildings, hydrants ----------
-  function drawStatic() {
-    const g = lctx, k = view.k;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = "#0b1222";
-    g.fillRect(0, 0, cssW, cssH);
-
-    // survey grid, finer inside the city
-    for (const [step, a] of [[25, 0.035], [100, 0.07]]) {
-      g.strokeStyle = `rgba(6, 182, 212, ${a})`;
-      g.lineWidth = 1;
-      g.beginPath();
-      const x0 = Math.floor(-view.x / k / step) * step, y0 = Math.floor(-view.y / k / step) * step;
-      for (let x = x0; sx(x) < cssW; x += step) (g.moveTo(Math.round(sx(x)) + 0.5, 0), g.lineTo(Math.round(sx(x)) + 0.5, cssH));
-      for (let y = y0; sy(y) < cssH; y += step) (g.moveTo(0, Math.round(sy(y)) + 0.5), g.lineTo(cssW, Math.round(sy(y)) + 0.5));
-      g.stroke();
-    }
-
-    // streets: every open segment between two intersections; the corsi are wider
-    const seg = [];
-    D.NEIGH.forEach((out, n) => out.forEach((m) => m > n && seg.push([D.nodePoint(n), D.nodePoint(m)])));
-    const wide = (a, b) => (a.x === b.x && a.x === 4 * D.B) || (a.y === b.y && a.y === 3 * D.B);
-    g.lineCap = "square";
-    for (const pass of [0, 1]) {
-      for (const [a, b] of seg) {
-        g.strokeStyle = pass ? "#24324e" : "#070c17";
-        g.lineWidth = ((wide(a, b) ? 22 : 17) + (pass ? 0 : 3)) * k;
-        g.beginPath();
-        g.moveTo(sx(a.x), sy(a.y));
-        g.lineTo(sx(b.x), sy(b.y));
-        g.stroke();
-      }
-    }
-    g.lineCap = "butt";
-    g.setLineDash([6 * k, 7 * k]);
-    g.strokeStyle = "rgba(148, 163, 184, 0.16)";
-    g.lineWidth = 1;
-    g.beginPath();
-    for (const [a, b] of seg) (g.moveTo(sx(a.x), sy(a.y)), g.lineTo(sx(b.x), sy(b.y)));
-    g.stroke();
-    g.setLineDash([]);
-
-    // parks
-    for (const [bx, by] of D.PARKS) {
-      const merged = D.PARKS.some(([a, b]) => b === by && a === bx + 1);
-      const x = bx * D.B + 9, y = by * D.B + 9, w = (merged ? 2 : 1) * D.B - 18, h = D.B - 18;
-      g.fillStyle = "#0c241f";
-      g.strokeStyle = "#1f5a4a";
-      g.lineWidth = 1;
-      g.fillRect(sx(x), sy(y), w * k, h * k);
-      g.strokeRect(sx(x) + 0.5, sy(y) + 0.5, w * k - 1, h * k - 1);
-      g.fillStyle = "rgba(52, 211, 153, 0.22)";
-      for (let i = 0; i < (merged ? 22 : 11); i++) {
-        const tx = x + 8 + ((i * 37) % (w - 16)), ty = y + 8 + ((i * 53) % (h - 16));
-        g.beginPath();
-        g.arc(sx(tx), sy(ty), Math.max(1.5, 4 * k), 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-
-    // fire station
-    const [hx, hy] = D.HQ_BLOCK;
-    const X = hx * D.B + 9, Y = hy * D.B + 9, S = D.B - 18;
-    g.fillStyle = "#22140d";
-    g.fillRect(sx(X), sy(Y), S * k, S * k);
-    g.strokeStyle = "#f97316";
-    g.lineWidth = 1.5;
-    g.strokeRect(sx(X) + 0.5, sy(Y) + 0.5, S * k - 1, S * k - 1);
-    g.strokeStyle = "rgba(249, 115, 22, 0.35)";
-    g.lineWidth = 1;
-    for (let i = 0; i < 5; i++) {
-      const bx = sx(D.bayPoint(i).x - 6), by = sy(Y + 48);
-      g.strokeRect(bx + 0.5, by + 0.5, 12 * k, 30 * k);
-    }
-    label(g, k > 0.7 ? "HQ · CASERMA 01" : "HQ", sx(X + S / 2), sy(Y + 22), "#fdba74", 10, "center", "600");
-
-    // buildings
-    for (const l of s.lots) drawLot(g, l);
-
-    // hydrants
-    for (const n of s.hydrants) {
-      const p = D.nodePoint(n), r = Math.max(3, 5 * k);
-      g.save();
-      g.translate(sx(p.x), sy(p.y));
-      g.rotate(Math.PI / 4);
-      g.fillStyle = "#06b6d4";
-      g.shadowColor = "#06b6d4";
-      g.shadowBlur = 8;
-      g.fillRect(-r / 2, -r / 2, r, r);
-      g.restore();
-    }
-
-    // street names, once each, when there's room to read them
-    if (k > 0.5) {
-      const f = Math.max(8, Math.min(11, 9 * k));
-      D.HSTREETS.forEach((n, j) => label(g, n.toUpperCase(), sx(((j * 3) % 8) * D.B + D.B / 2 + 12), sy(j * D.B) + f * 0.35, "rgba(148, 163, 184, 0.55)", f, "center", "500", "#24324e"));
-      D.VSTREETS.forEach((n, i) => {
-        g.save();
-        g.translate(sx(i * D.B) + f * 0.35, sy(((i * 2 + 1) % 7) * D.B + D.B / 2));
-        g.rotate(-Math.PI / 2);
-        label(g, n.toUpperCase(), 0, 0, "rgba(148, 163, 184, 0.55)", f, "center", "500", "#24324e");
-        g.restore();
-      });
-    }
-    staticDirty = false;
-  }
-
-  function label(g, text, x, y, color, size, align = "left", weight = "500", bg) {
-    g.font = `${weight} ${size}px "JetBrains Mono", monospace`;
-    g.textAlign = align;
-    g.textBaseline = "middle";
-    if (bg) {
-      const w = g.measureText(text).width + 6, x0 = align === "center" ? x - w / 2 : x - 3;
-      g.fillStyle = bg;
-      g.fillRect(x0, y - size * 0.6, w, size * 1.2);
-    }
-    g.fillStyle = color;
-    g.fillText(text, x, y);
-  }
-
-  function drawLot(g, l) {
-    const k = view.k, x = sx(l.x), y = sy(l.y), w = l.w * k, h = l.h * k;
-    if (l.state === "ruin") {
-      g.fillStyle = "#1a1312";
-      g.fillRect(x, y, w, h);
-      g.strokeStyle = "#7f1d1d";
-      g.lineWidth = 1;
-      g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + w, y + h);
-      g.moveTo(x + w, y);
-      g.lineTo(x, y + h);
-      g.stroke();
-      g.fillStyle = "#3f2a26";
-      for (let i = 0; i < 9; i++) g.fillRect(x + ((i * 0.37) % 1) * w * 0.85, y + ((i * 0.61) % 1) * h * 0.85, 3 * k + 1, 2 * k + 1);
-      return;
-    }
-    const st = LOT_STYLE[l.kind];
-    g.fillStyle = st.fill;
-    g.fillRect(x, y, w, h);
-    if (l.kind === "tower") {
-      // stacked roof outlines: taller towers get more of them
-      g.strokeStyle = "rgba(129, 147, 179, 0.28)";
-      for (let i = 1; i <= Math.min(3, Math.floor(l.floors / 4)); i++) {
-        const d = i * 4 * k;
-        g.strokeRect(x + d + 0.5, y + d + 0.5, w - 2 * d - 1, h - 2 * d - 1);
-      }
-    } else if (l.kind === "ind") {
-      g.save();
-      g.beginPath();
-      g.rect(x, y, w, h);
-      g.clip();
-      g.strokeStyle = "rgba(183, 121, 31, 0.2)";
-      g.beginPath();
-      for (let d = -h; d < w; d += 6 * k + 2) (g.moveTo(x + d, y + h), g.lineTo(x + d + h, y));
-      g.stroke();
-      g.restore();
-    } else if (l.kind === "hosp") {
-      const c = Math.min(w, h) * 0.32, t = c * 0.34, cx = x + w / 2, cy = y + h / 2;
-      g.fillStyle = "#e2e8f0";
-      g.fillRect(cx - t / 2, cy - c / 2, t, c);
-      g.fillRect(cx - c / 2, cy - t / 2, c, t);
-      label(g, "OSPEDALE", cx, y + h - 9 * k, "#94a3b8", Math.max(7, 8 * k), "center");
-    }
-    // scorched by an earlier fire
-    if (l.integrity < 100) {
-      g.fillStyle = `rgba(0, 0, 0, ${(1 - l.integrity / 100) * 0.55})`;
-      g.fillRect(x, y, w, h);
-    }
-    g.strokeStyle = l.integrity < 100 ? "#7c3a2a" : st.stroke;
-    g.lineWidth = 1;
-    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  }
-
-  // ---------- dynamic layer ----------
+  // ---------- drawing: the 3D city, then pins and tags on the overlay ----------
+  const FONT = '"Bowlby One", Impact, sans-serif', INK = "#1c1a17";
   function draw(now, alpha) {
-    if (staticDirty) drawStatic();
+    city.draw({ view, w: cssW, h: cssH, now, alpha, speed, hot: hiTruck, colors: TRUCK_COLOR });
     const g = ctx, k = view.k, time = reduced ? 0 : now / 1000;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(layer, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, cssW, cssH);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
 
-    const pos = (t) => [sx(t.px + (t.x - t.px) * alpha), sy(t.py + (t.y - t.py) * alpha)];
+    for (const f of s.fires) if (selected === f.id || (hover && hover.fire === f.id)) outline(g, f.lot, selected === f.id, time);
 
-    // planned routes
-    g.lineWidth = 2;
-    g.setLineDash([4, 5]);
-    g.lineDashOffset = -time * 18;
+    // truck name tags
+    const placed = [];
     for (const t of s.trucks) {
-      if (!t.route.length) continue;
-      const [x, y] = pos(t);
-      g.strokeStyle = TRUCK_COLOR[t.type] + (hiTruck === t.id ? "dd" : "70");
-      g.beginPath();
-      g.moveTo(x, y);
-      for (const p of t.route) g.lineTo(sx(p.x), sy(p.y));
-      g.stroke();
-    }
-    g.setLineDash([]);
-
-    // fires
-    for (const f of s.fires) {
-      const l = f.lot, cx = sx(l.cx), cy = sy(l.cy), col = LEVEL_COLOR[f.level];
-      const flick = 0.85 + 0.15 * Math.sin(time * 9 + f.id * 2.1);
-      g.fillStyle = `rgba(249, 115, 22, ${(0.18 + f.hp / 320) * flick})`;
-      g.fillRect(sx(l.x), sy(l.y), l.w * k, l.h * k);
-      g.fillStyle = `rgba(0, 0, 0, ${(1 - l.integrity / 100) * 0.4})`;
-      g.fillRect(sx(l.x), sy(l.y), l.w * k, l.h * k);
-
-      const r = (16 + f.hp * 0.38) * k * (1 + 0.06 * Math.sin(time * 5 + f.id));
-      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-      glow.addColorStop(0, "rgba(255, 237, 213, 0.9)");
-      glow.addColorStop(0.25, "rgba(249, 115, 22, 0.75)");
-      glow.addColorStop(0.6, "rgba(239, 68, 68, 0.25)");
-      glow.addColorStop(1, "rgba(239, 68, 68, 0)");
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(cx, cy, r, 0, Math.PI * 2);
-      g.fill();
-
-      // radar pings: faster and wider as the threat grows
-      for (let i = 0; i < 2; i++) {
-        const ph = (time * (0.45 + f.level * 0.15) + i / 2 + f.id * 0.31) % 1;
-        g.strokeStyle = col;
-        g.globalAlpha = (1 - ph) * 0.7;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(cx, cy, r * 0.6 + ph * (24 + f.level * 14) * k, 0, Math.PI * 2);
-        g.stroke();
-      }
-      g.globalAlpha = 1;
-
-      // embers drifting up, stateless: each one is a function of time
-      const n = 5 + f.level * 4;
-      for (let i = 0; i < n; i++) {
-        const ph = (time * (0.5 + (i % 3) * 0.17) + i * 0.618) % 1;
-        const ex = cx + Math.sin(i * 12.9 + time * 1.3) * r * 0.45, ey = cy - ph * r * 1.5;
-        g.fillStyle = i % 3 ? "#fdba74" : "#fef3c7";
-        g.globalAlpha = 1 - ph;
-        g.fillRect(ex, ey, 1.6, 1.6);
-      }
-      g.globalAlpha = 1;
-
-      // structure bar and priority tag
-      const bw = Math.max(26, l.w * k), bx = cx - bw / 2, by = sy(l.y) - 9;
-      g.fillStyle = "rgba(11, 18, 34, 0.85)";
-      g.fillRect(bx - 1, by - 1, bw + 2, 5);
-      g.fillStyle = l.integrity > 50 ? "#22c55e" : l.integrity > 25 ? "#f59e0b" : "#ef4444";
-      g.fillRect(bx, by, (bw * Math.max(0, l.integrity)) / 100, 3);
-      label(g, "P" + f.level, bx + bw + 4, by + 1, col, 10, "left", "700", "rgba(11, 18, 34, 0.85)");
-
-      if (selected === f.id || (hover && hover.fire === f.id)) brackets(g, sx(l.x), sy(l.y), l.w * k, l.h * k, time, selected === f.id);
-    }
-
-    // water: animated jets from engaged trucks to the burning building
-    for (const t of s.trucks) {
-      if (!t.spraying) continue;
-      const f = D.fireById(s, t.fire);
-      if (!f) continue;
-      const [x, y] = pos(t), tx = sx(f.lot.cx), ty = sy(f.lot.cy);
-      g.strokeStyle = "rgba(6, 182, 212, 0.85)";
-      g.lineWidth = 2;
-      g.setLineDash([3, 4]);
-      g.lineDashOffset = -time * 40;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo((x + tx) / 2, Math.min(y, ty) - 18 * k, tx, ty);
-      g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = "rgba(165, 243, 252, 0.8)";
-      for (let i = 0; i < 4; i++) {
-        const a = time * 3 + i * 1.57;
-        g.fillRect(tx + Math.cos(a) * 7 * k, ty + Math.sin(a * 1.3) * 6 * k, 1.5, 1.5);
-      }
-    }
-
-    // trucks
-    for (const t of s.trucks) {
-      const [x, y] = pos(t);
-      const L = Math.max(12, (t.type === "quick" ? 13 : 17) * k), Wd = L * 0.5;
-      if (t.state === "hydrant" || t.state === "refill") {
-        g.strokeStyle = "rgba(6, 182, 212, 0.8)";
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(x, y, L * 0.8 + Math.sin(time * 4) * 2, 0, Math.PI * 2);
-        g.stroke();
-      }
-      g.save();
-      g.translate(x, y);
-      g.rotate(t.dir);
-      g.shadowColor = TRUCK_COLOR[t.type];
-      g.shadowBlur = hiTruck === t.id || (hover && hover.truck === t.id) ? 14 : 6;
-      g.fillStyle = TRUCK_COLOR[t.type];
-      g.fillRect(-L / 2, -Wd / 2, L, Wd);
-      g.shadowBlur = 0;
-      g.fillStyle = "rgba(11, 18, 34, 0.55)";
-      g.fillRect(L / 2 - L * 0.28, -Wd / 2, L * 0.28, Wd);
-      if (t.type === "ladder") {
-        g.strokeStyle = "rgba(11, 18, 34, 0.7)";
-        g.lineWidth = 1;
-        g.beginPath();
-        g.moveTo(-L / 2 + 2, 0);
-        g.lineTo(L / 2 - L * 0.3, 0);
-        g.stroke();
-      }
-      if (t.state === "enroute") {
-        // light bar: alternating flashes while running hot
-        g.fillStyle = Math.floor(time * 6) % 2 ? "#fecaca" : "#ef4444";
-        g.fillRect(L / 2 - L * 0.42, -Wd / 2 - 1, 2.5, Wd + 2);
-      }
-      g.restore();
       const home = t.state === "base" || t.state === "refill";
-      if ((k > 0.75 && !home) || hiTruck === t.id) label(g, t.name, x, y + Wd + 7, "rgba(226, 232, 240, 0.85)", 9, "center", "600", "rgba(11, 18, 34, 0.7)");
+      if (home && hiTruck !== t.id) continue;
+      let [x, y] = at(t.px + (t.x - t.px) * alpha, t.py + (t.y - t.py) * alpha, 20);
+      const big = hiTruck === t.id || (hover && hover.truck === t.id);
+      g.font = `${big ? 12 : 10}px ${FONT}`;
+      const w = g.measureText(t.name).width + 14, h = big ? 21 : 18;
+      // a number plate on a stalk, lifted clear of the plates already there
+      const foot = y;
+      for (const p of placed) if (Math.abs(p.x - x) < (p.w + w) / 2 + 4 && Math.abs(p.y - y) < h + 6) y = p.y - h - 6;
+      placed.push({ x, y, w });
+      g.fillStyle = INK;
+      g.fillRect(x - 1, y - 5, 2, foot - y + 9);
+      g.fillRect(x - w / 2 - 2, y - h - 6, w + 4, h + 4);
+      g.fillStyle = TRUCK_COLOR[t.type];
+      g.fillRect(x - w / 2, y - h - 4, w, h);
+      g.fillStyle = "#ffffff";
+      g.fillText(t.name, x, y - h / 2 - 3.5);
+    }
+
+    // fire signs: a warning triangle, and under it what is left of the building
+    for (const f of s.fires) {
+      const l = f.lot, b = l.f, col = LEVEL_COLOR[f.level], bob = f.level === 3 ? Math.sin(time * 6) * 2 : 0;
+      const [x, y0] = at(b.cx, b.cz, b.h + 26 + f.hp * 0.1), y = y0 - 6 + bob, R = k < 1 ? 15 : 19;
+      const tri = (r) => {
+        g.beginPath();
+        for (const a of [-90, 30, 150]) g.lineTo(x + Math.cos((a * Math.PI) / 180) * r, y + Math.sin((a * Math.PI) / 180) * r);
+        g.closePath();
+      };
+      g.lineJoin = "round";
+      tri(R);
+      g.lineWidth = 9;
+      g.strokeStyle = INK;
+      g.stroke();
+      g.lineWidth = 5;
+      g.strokeStyle = g.fillStyle = col;
+      g.stroke();
+      g.fill();
+      g.fillStyle = f.level === 1 ? INK : "#ffffff";
+      g.font = `${R * 0.95}px ${FONT}`;
+      g.fillText(f.level, x, y + 1.5);
+      const w = R * 2.3, top = y + R * 0.5 + 8;
+      g.fillStyle = INK;
+      g.fillRect(x - w / 2 - 2, top, w + 4, 8);
+      g.fillStyle = "#ffffff";
+      g.fillRect(x - w / 2, top + 2, w, 4);
+      g.fillStyle = l.integrity > 50 ? "#22a852" : l.integrity > 25 ? "#f5a800" : "#dc2318";
+      g.fillRect(x - w / 2, top + 2, (w * Math.max(0, l.integrity)) / 100, 4);
     }
   }
 
-  // tactical corner brackets around the selected building
-  function brackets(g, x, y, w, h, time, strong) {
-    const p = 5 + (strong ? Math.sin(time * 4) * 1.5 : 0), c = 7;
-    g.strokeStyle = strong ? "#f97316" : "rgba(226, 232, 240, 0.7)";
-    g.lineWidth = 1.5;
+  // a line around the foot of the chosen building
+  function outline(g, l, strong, time) {
+    const b = l.f, r = b.w / 2 + 3 + (strong ? Math.sin(time * 4) : 0);
     g.beginPath();
-    for (const [ax, ay, dx, dy] of [[x - p, y - p, 1, 1], [x + w + p, y - p, -1, 1], [x - p, y + h + p, 1, -1], [x + w + p, y + h + p, -1, -1]]) {
-      g.moveTo(ax + dx * c, ay);
-      g.lineTo(ax, ay);
-      g.lineTo(ax, ay + dy * c);
-    }
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.lineTo(...at(b.cx + i * r, b.cz + j * r, 1.5));
+    g.closePath();
+    g.lineJoin = "round";
+    g.lineWidth = strong ? 7 : 5;
+    g.strokeStyle = "#ffffff";
     g.stroke();
+    g.lineWidth = strong ? 3.5 : 2;
+    g.strokeStyle = LEVEL_COLOR[3];
+    g.stroke();
+  }
+
+  // the home tile has no console: the camera stays close and drifts to the busiest fire
+  function follow(dt) {
+    const crews = (f) => s.trucks.filter((t) => t.fire === f.id && t.state === "engaged").length;
+    const f = s.fires.reduce((a, b) => (!a || crews(b) > crews(a) ? b : a), null);
+    const [u, v] = f && crews(f) ? iso(f.lot.f.cx, f.lot.f.cz, f.lot.f.h / 2) : iso(450, 380);
+    const e = view.fitted ? 1 : Math.min(1, dt * 0.9);
+    view.k = fitK() * 3.6;
+    view.fitted = false;
+    view.x += (cssW / 2 - u * view.k - view.x) * e;
+    view.y += (cssH * 0.56 - v * view.k - view.y) * e;
   }
 
   // ---------- hit testing ----------
   function hit(px, py) {
-    for (const t of s.trucks) if (Math.hypot(sx(t.x) - px, sy(t.y) - py) < Math.max(10, 12 * view.k)) return { truck: t.id };
-    const wx = (px - view.x) / view.k, wy = (py - view.y) / view.k;
     for (const f of s.fires) {
-      const l = f.lot, m = 8 / view.k;
-      if (wx > l.x - m && wx < l.x + l.w + m && wy > l.y - m && wy < l.y + l.h + m) return { fire: f.id };
+      const b = f.lot.f, [x, y] = at(b.cx, b.cz, b.h + 26 + f.hp * 0.1);
+      if (Math.hypot(x - px, y - 6 - py) < 18) return { fire: f.id };
+    }
+    for (const t of s.trucks) {
+      const [x, y] = at(t.x, t.y, 8);
+      if (Math.hypot(x - px, y - py) < Math.max(12, 13 * view.k)) return { truck: t.id };
+    }
+    // walk the line of sight down through the building's height
+    for (const f of s.fires) {
+      const b = f.lot.f;
+      for (let h = b.h; h >= 0; h -= 3) {
+        const [wx, wz] = under(px, py, h);
+        if (Math.abs(wx - b.cx) < b.w / 2 + 2 && Math.abs(wz - b.cz) < b.w / 2 + 2) return { fire: f.id };
+      }
     }
     return null;
   }
@@ -499,7 +281,7 @@
       cv.classList.toggle("is-pointing", !!hover);
       tipUpdate();
     }
-    const wx = (x - view.x) / view.k, wy = (y - view.y) / view.k;
+    const [wx, wy] = under(x, y);
     const inside = wx >= 0 && wy >= 0 && wx < WORLD.w && wy < WORLD.h;
     $("coords").textContent = (inside ? `SETTORE ${String.fromCharCode(65 + Math.floor(wx / D.B))}${Math.floor(wy / D.B) + 1} · ${int(wx * D.M_PER_UNIT)} / ${int(wy * D.M_PER_UNIT)} M` : "FUORI MAPPA") + ` · ZOOM ${(view.k / fitK()).toFixed(1)}×`;
   });
@@ -582,7 +364,7 @@
     pop.hidden = false;
     popUpdate();
     placePop();
-    const first = pop.querySelector(".fdhq-btn:not(:disabled)") || pop.querySelector(".fdhq-x");
+    const first = pop.querySelector(".fdhq-key:not(:disabled)") || pop.querySelector(".fdhq-x");
     if (first) first.focus({ preventScroll: true });
   }
   function closePop() {
@@ -596,10 +378,11 @@
     const f = D.fireById(s, selected);
     if (!f) return;
     const w = pop.offsetWidth, h = pop.offsetHeight, l = f.lot;
-    let x = sx(l.x + l.w) + 18;
-    if (x + w > cssW - 12) x = sx(l.x) - w - 18;
-    x = Math.max(12, Math.min(cssW - w - 12, x));
-    const y = Math.max(12, Math.min(cssH - h - 12, sy(l.cy) - h / 2));
+    const b = l.f, [cx, cy] = at(b.cx, b.cz, b.h / 2), half = b.w * view.k * 0.72 + 22;
+    let x = cx + half;
+    if (x + w > cssW - inset - 12) x = cx - half - w;
+    x = Math.max(12, Math.min(cssW - inset - w - 12, x));
+    const y = Math.max(12, Math.min(cssH - h - 12, cy - h / 2));
     pop.style.left = x + "px";
     pop.style.top = y + "px";
   }
@@ -618,27 +401,24 @@
       if (kind.tall && !ladderComing) notes.push("Edificio alto: senza autoscala sul posto l'acqua arriva solo al 30%.");
       if (kind.chem) notes.push("Sostanze chimiche: l'acqua è efficace al 75%. Servono più mezzi.");
       pop.innerHTML = `
-        <div class="fdhq-pop-head">
-          <span class="fdhq-pri" data-l="${f.level}">P${f.level}</span>
-          <div><p>Incendio · ${kind.label} · ${km(distanceFromHq(l))} dalla caserma</p><h3 id="popTitle">${esc(l.addr)}</h3></div>
+        <header data-l="${f.level}">
+          <span class="fdhq-pri">${f.level}</span>
+          <div><p>${kind.label} · ${km(distanceFromHq(l))} dalla caserma</p><h3 id="popTitle">${esc(l.addr)}</h3></div>
           <button type="button" class="fdhq-x" data-close aria-label="Chiudi">×</button>
-        </div>
+        </header>
         <div class="fdhq-pop-stats">
-          <div><span class="fdhq-k">Fiamme</span><strong data-v="hp"></strong><div class="fdhq-bar"><i data-b="hp"></i></div></div>
-          <div><span class="fdhq-k">Struttura</span><strong data-v="int"></strong><div class="fdhq-bar"><i data-b="int"></i></div></div>
-          <div><span class="fdhq-k">Minaccia</span><strong data-v="threat"></strong></div>
-          <div><span class="fdhq-k">Sul posto</span><strong data-v="on"></strong></div>
+          <div><span>Fiamme <b data-v="hp"></b></span><div class="fdhq-studs"><i data-b="hp"></i></div></div>
+          <div><span>Struttura <b data-v="int"></b></span><div class="fdhq-studs"><i data-b="int"></i></div></div>
         </div>
         ${notes.map((n) => `<p class="fdhq-warn">${n}</p>`).join("")}
-        <h4>Unità disponibili</h4>
-        <ul class="fdhq-pick">${others.map((t) => {
+        <p class="fdhq-on">Minaccia <b data-v="threat"></b> · Assegnati <b data-v="on"></b></p>
+        <h4>Chi mandi?</h4>
+        <div class="fdhq-keys">${others.map((t) => {
           const k = D.TRUCKS[t.type], why = D.readiness(s, t);
-          return `<li${why ? " data-off" : ""}>
-            <span class="fdhq-unit-id" style="--tc:${TRUCK_COLOR[t.type]};width:34px;height:34px">${k.code}<small>${t.n}</small></span>
-            <span><b>${t.name} · ${k.label}</b><small>${why ? why : `ETA ${mins(D.eta(s, t, f))} · ${int(t.water)} L · carb. ${Math.round(t.fuel)}%`}</small></span>
-            <button type="button" class="fdhq-btn" data-send="${t.id}"${why ? " disabled" : ""}>Invia</button>
-          </li>`;
-        }).join("")}</ul>`;
+          return `<button type="button" class="fdhq-key" data-send="${t.id}"${why ? " disabled" : ""} aria-label="Invia ${t.name}, ${k.label}">
+            <img src="${PHOTO[t.type]}" alt="" /><b>${t.name}</b><small>${why ? why : `${mins(D.eta(s, t, f))} · ${int(t.water)} L`}</small>
+          </button>`;
+        }).join("")}</div>`;
     }
     const set = (k, v) => (pop.querySelector(`[data-v="${k}"]`).textContent = v);
     set("hp", Math.round(f.hp) + "%");
@@ -650,7 +430,7 @@
     hp.style.width = f.hp + "%";
     hp.style.setProperty("--bc", LEVEL_COLOR[f.level]);
     it.style.width = Math.max(0, l.integrity) + "%";
-    it.style.setProperty("--bc", l.integrity > 50 ? "#22c55e" : l.integrity > 25 ? "#f59e0b" : "#ef4444");
+    it.style.setProperty("--bc", l.integrity > 50 ? "#22a852" : l.integrity > 25 ? "#f5a800" : "#dc2318");
   }
 
   const hqDist = new Map();
@@ -670,45 +450,56 @@
   function buildFleet() {
     $("fleet").innerHTML = s.trucks.map((t) => {
       const k = D.TRUCKS[t.type];
-      return `<li class="fdhq-unit" data-id="${t.id}" style="--tc:${TRUCK_COLOR[t.type]}">
-        <span class="fdhq-unit-id">${k.code}<small>${t.n}</small></span>
-        <span class="fdhq-unit-name"><b>${t.name}</b><span>${k.label} · ${int(k.tank)} L</span></span>
-        <em class="fdhq-badge" data-v="state"></em>
-        <div class="fdhq-gauges">
-          <span class="fdhq-gauge water"><span>H₂O</span><em data-v="water"></em><span class="fdhq-bar"><i data-b="water"></i></span></span>
-          <span class="fdhq-gauge fuel"><span>Gasolio</span><em data-v="fuel"></em><span class="fdhq-bar"><i data-b="fuel"></i></span></span>
-          <span class="fdhq-crew" title="${k.crew} operatori">${"<i></i>".repeat(k.crew)}</span>
-        </div>
-        <div class="fdhq-unit-foot" data-v="foot"></div>
+      return `<li class="fdhq-bay" data-id="${t.id}" style="--tc:${TRUCK_COLOR[t.type]}">
+        <b class="fdhq-bay-name">${t.name}</b>
+        <button type="button" class="fdhq-tray" data-see="${t.id}" aria-label="Inquadra ${t.name}, ${k.label}" title="${k.label}, ${k.crew} operatori: inquadra">
+          <img src="${PHOTO[t.type]}" alt="" /><span data-v="where"></span>
+        </button>
+        <em class="fdhq-tape" data-v="state"></em>
+        <span class="fdhq-tube" title="Acqua"><i data-b="water"></i></span>
+        <span class="fdhq-tank" title="Carburante"><i data-b="fuel"></i></span>
+        <span class="fdhq-figs"><b data-v="water"></b><b data-v="fuel"></b></span>
+        <button type="button" class="fdhq-back" data-recall="${t.id}" hidden aria-label="Richiama ${t.name} in caserma" title="Rientra in caserma"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5 3 6l3.5 3.5M3.5 6H9a3.6 3.6 0 0 1 0 7.2H6" /></svg></button>
       </li>`;
     }).join("");
   }
 
   function fleetUpdate() {
     for (const t of s.trucks) {
-      const li = $("fleet").children[t.id], k = D.TRUCKS[t.type];
+      const li = $("fleet").children[t.id], k = D.TRUCKS[t.type], f = D.fireById(s, t.fire);
+      const set = (v, text) => (li.querySelector(`[data-v="${v}"]`).textContent = text);
       li.dataset.state = t.state;
-      li.querySelector('[data-v="state"]').textContent = D.STATUS[t.state];
-      li.querySelector('[data-v="water"]').textContent = int(t.water) + " L";
+      set("state", D.STATUS[t.state].replace(/^IN (?!V)/, ""));
+      set("where", f ? f.lot.addr : t.state === "returning" ? "Caserma" : "");
+      set("water", int(t.water) + " L");
+      set("fuel", Math.round(t.fuel) + "%");
       li.querySelector('[data-b="water"]').style.width = (t.water / k.tank) * 100 + "%";
-      li.querySelector('[data-v="fuel"]').textContent = Math.round(t.fuel) + "%";
       li.querySelector('[data-b="fuel"]').style.width = t.fuel + "%";
-      li.querySelector(".fdhq-gauge.fuel").classList.toggle("low", t.fuel < 20);
-      const f = D.fireById(s, t.fire);
-      const where = f ? `→ ${f.lot.addr}` : t.state === "returning" ? "→ Caserma" : "";
-      const can = t.state !== "base" && t.state !== "refill" && t.state !== "returning";
-      const foot = where ? `<span>${esc(where)}</span>` + (can ? `<button type="button" class="fdhq-ghost" data-recall="${t.id}">Rientra</button>` : "") : "";
-      const el = li.querySelector('[data-v="foot"]');
-      if (el.dataset.html !== foot) el.innerHTML = el.dataset.html = foot;
+      li.classList.toggle("is-low", t.fuel < 20);
+      li.querySelector(".fdhq-back").hidden = t.state === "base" || t.state === "refill" || t.state === "returning";
     }
+  }
+
+  // bring a truck to the middle of the map, close enough to see the model
+  function see(t) {
+    view.k = Math.max(view.k, Math.min(fitK() * 6, 2.4));
+    view.fitted = false;
+    const [u, v] = iso(t.x, t.y, 6);
+    view.x = (cssW - inset) / 2 - u * view.k;
+    view.y = cssH / 2 - v * view.k;
+    clampView();
+    side.classList.remove("is-open");
+    $("handle").setAttribute("aria-expanded", "false");
   }
 
   $("fleet").addEventListener("click", (e) => {
     const b = e.target.closest("[data-recall]");
     if (b && D.recall(s, +b.dataset.recall)) ui();
+    const eye = e.target.closest("[data-see]");
+    if (eye) see(s.trucks[+eye.dataset.see]);
   });
   $("fleet").addEventListener("pointerover", (e) => {
-    const li = e.target.closest(".fdhq-unit");
+    const li = e.target.closest(".fdhq-bay");
     hiTruck = li ? +li.dataset.id : null;
   });
   $("fleet").addEventListener("pointerleave", () => (hiTruck = null));
@@ -720,7 +511,7 @@
       const e = s.log[logShown];
       const li = document.createElement("li");
       li.dataset.kind = e.kind;
-      const tag = e.pri ? `<b data-l="${e.pri}">P${e.pri}</b>` : "";
+      const tag = e.pri ? `<b data-l="${e.pri}">P${e.pri}</b> ` : "";
       const body = e.fire && (e.kind === "call" || e.kind === "alarm") ? `<button type="button" data-fire="${e.fire}">${tag}${esc(e.text)}</button>` : tag + esc(e.text);
       li.innerHTML = `<time>${e.at}</time><span>${body}</span>`;
       list.prepend(li);
@@ -737,21 +528,32 @@
   });
 
   // ---------- HUD ----------
+  // characters in little windows; rebuilt only when the text changes
+  function drums(el, text) {
+    if (el.dataset.text === text) return;
+    const old = el.dataset.text || "";
+    el.dataset.text = text;
+    el.setAttribute("aria-label", text);
+    el.innerHTML = [...text].map((c, i) => `<i${/\d/.test(c) ? "" : ' class="sep"'}${old.length === text.length && old[i] !== c ? " data-new" : ""}>${c}</i>`).join("");
+  }
+
   function ui() {
-    $("clock").textContent = D.clock(s);
+    drums($("clock"), D.clock(s));
     $("code").dataset.code = s.code;
     $("codeText").textContent = CODE_TEXT[s.code];
     const b = $("budget");
-    b.textContent = eur(s.budget);
+    drums(b, eur(s.budget));
     b.classList.toggle("fdhq-neg", s.budget < 0);
     const rep = Math.round(s.rep);
     $("rep").textContent = rep + "%";
     $("repMeter").setAttribute("aria-valuenow", rep);
-    const bar = $("repBar");
-    bar.style.width = s.rep + "%";
-    bar.style.setProperty("--rc", s.rep < 35 ? "#ef4444" : s.rep < 60 ? "#f59e0b" : "#22c55e");
+    $("repMeter").style.setProperty("--needle", (s.rep / 100) * 150 - 75 + "deg");
     const free = D.staffFree(s);
     $("staff").textContent = `${free}/${s.staff}`;
+    if ($("pegs").dataset.n !== free + "/" + s.staff) {
+      $("pegs").dataset.n = free + "/" + s.staff;
+      $("pegs").innerHTML = Array.from({ length: s.staff }, (_, i) => `<i${i < free ? "" : ' class="out"'}></i>`).join("");
+    }
     const hire = $("hire");
     hire.disabled = s.hired >= D.HIRE.max || s.budget < D.HIRE.cost || !!s.over;
     hire.title = s.hired >= D.HIRE.max ? "Straordinari esauriti per questo turno" : `Richiama ${D.HIRE.staff} operatori fuori turno`;
@@ -759,13 +561,11 @@
     $("lost").textContent = s.lost;
     $("avoided").textContent = eurShort(s.avoided);
     const home = s.trucks.filter((t) => t.state === "base" || t.state === "refill").length;
-    $("fleetSum").textContent = `${home}/${s.trucks.length} in caserma`;
     $("active").textContent = `${s.fires.length} ${s.fires.length === 1 ? "attiva" : "attive"}`;
     $("handleText").textContent = `Flotta ${home}/${s.trucks.length} in caserma · ${s.fires.length} ${s.fires.length === 1 ? "attiva" : "attive"}`;
     fleetUpdate();
     if (s.log.length !== logLen) {
       logUpdate();
-      staticDirty = true; // a building was saved, scorched or lost
       logLen = s.log.length;
     }
     if (selected !== null) popUpdate();
@@ -777,10 +577,10 @@
     ended = true;
     if (preview) return setTimeout(newGame, 2500);
     const win = s.over === "win";
-    $("endEyebrow").textContent = win ? "Rapporto di fine turno · 02:00" : `Turno sospeso alle ${D.clock(s)}`;
+    $("endEyebrow").textContent = win ? "Rapporto di fine turno · 14:00" : `Turno sospeso alle ${D.clock(s)}`;
     $("endTitle").textContent = win ? (s.lost ? "Turno concluso" : "Città intatta") : "Fiducia persa";
     $("endText").textContent = win
-      ? `La notte è finita con la reputazione al ${Math.round(s.rep)}%. Punteggio ${int(D.score(s))}.`
+      ? `Il turno è finito con la reputazione al ${Math.round(s.rep)}%. Punteggio ${int(D.score(s))}.`
       : `Troppi edifici crollati: la giunta ha commissariato la centrale. Punteggio ${int(D.score(s))}.`;
     $("endStats").innerHTML = [
       ["Edifici salvati", s.saved], ["Crolli", s.lost],
@@ -807,6 +607,7 @@
         if (preview && ++autoTick % 30 === 0) D.auto(s);
       }
     }
+    if (preview) follow(dt);
     draw(now, s.over ? 1 : Math.min(1, acc / D.DT));
     placePop();
     if (now - lastUi > 120) {
@@ -848,7 +649,9 @@
   });
 
   window.addEventListener("resize", resize);
-  if (document.fonts) document.fonts.ready.then(() => (staticDirty = true));
+  // the shop signs are lettered with the page's font, so wait for it (but not for long)
+  const font = document.fonts ? document.fonts.load('40px "Bowlby One"') : null;
+  await Promise.race([font, new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   newGame();
   resize();
 })();
