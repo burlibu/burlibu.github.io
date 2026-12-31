@@ -7,8 +7,8 @@
   const W = 10, H = 7; // blocks across and down; intersections are (W+1) x (H+1)
   const M_PER_UNIT = 1.2;
   const DT = 1 / 30; // fixed logic step, game seconds
-  const SHIFT = 480; // game seconds from 20:00 to 02:00
-  const CLOCK0 = 20 * 3600, CLOCK_RATE = (6 * 3600) / SHIFT; // simulated seconds per game second
+  const SHIFT = 480; // game seconds from 08:00 to 14:00
+  const CLOCK0 = 8 * 3600, CLOCK_RATE = (6 * 3600) / SHIFT; // simulated seconds per game second
   const STAFF = 14, HIRE = { cost: 7500, staff: 2, max: 3 };
   const KILL = 0.04; // fire points knocked down per litre
   const DAMAGE = 0.011; // structure lost per second per fire point
@@ -171,7 +171,7 @@
         route: [], fire: null, water: TRUCKS[type].tank, fuel: 100, spraying: false, odo: 0,
       });
     });
-    say(s, "info", "Inizio turno notturno: 5 mezzi in caserma, 14 operatori in servizio.");
+    say(s, "info", "Inizio turno di mattina: 5 mezzi in caserma, 14 operatori in servizio.");
     return s;
   }
 
@@ -304,7 +304,7 @@
 
   function end(s, how) {
     s.over = how;
-    say(s, how === "win" ? "ok" : "alarm", how === "win" ? "Fine turno: la città passa al turno del mattino." : "La giunta ha perso fiducia nella centrale: turno sospeso.");
+    say(s, how === "win" ? "ok" : "alarm", how === "win" ? "Fine turno: la città passa al turno del pomeriggio." : "La giunta ha perso fiducia nella centrale: turno sospeso.");
   }
 
   function truckStep(s, t, dt) {

@@ -7,61 +7,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow+Condensed:wght@600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Martian+Mono:wght@500;700&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <script type="importmap">{"imports":{"three":"../vetrata/vendor/three.module.min.js","three/addons/":"../vetrata/vendor/addons/"}}</script>
   </head>
   <body>
     <main class="fdhq" id="fdhq">
-      <header class="fdhq-hud">
-        <div class="fdhq-brand">
-          <svg class="fdhq-mark" viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M20 3 35 11v18L20 37 5 29V11Z" />
-            <path class="fdhq-mark-flame" d="M20 11c4 5 7 8 7 13a7 7 0 0 1-14 0c0-3 1.6-5 3.4-6.6.2 2.4 1.2 3.8 2.6 4.4-.6-4.4-.2-7.6 1-10.8Z" />
-          </svg>
-          <div>
-            <p class="fdhq-eyebrow">City Operations · Distretto Centro</p>
-            <h1>Fire Dispatch HQ</h1>
-          </div>
-        </div>
-
-        <div class="fdhq-code" id="code" data-code="green" role="status" aria-live="polite">
-          <i></i><span><small>STATO</small><b id="codeText">CODICE VERDE</b></span>
-        </div>
-
-        <div class="fdhq-cell fdhq-clock">
-          <span class="fdhq-k">Ora operativa</span>
-          <strong id="clock">20:00</strong>
-          <div class="fdhq-speed" role="group" aria-label="Velocità simulazione">
-            <button type="button" data-speed="0" aria-label="Pausa" title="Pausa (spazio)">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v8H3zM7 2h2v8H7z" /></svg>
-            </button>
-            <button type="button" data-speed="1" aria-pressed="true">1×</button>
-            <button type="button" data-speed="2">2×</button>
-            <button type="button" data-speed="4">4×</button>
-          </div>
-        </div>
-
-        <div class="fdhq-cell">
-          <span class="fdhq-k">Fondi comunali</span>
-          <strong id="budget">€60.000</strong>
-        </div>
-
-        <div class="fdhq-cell fdhq-rep">
-          <span class="fdhq-k">Reputazione <b id="rep">80%</b></span>
-          <div class="fdhq-meter" role="meter" aria-label="Reputazione cittadina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80" id="repMeter"><i id="repBar"></i></div>
-        </div>
-
-        <div class="fdhq-cell fdhq-staff">
-          <span class="fdhq-k">Personale</span>
-          <strong id="staff">14/14</strong>
-          <button type="button" class="fdhq-hire" id="hire" title="Richiama 2 operatori fuori turno">+2 · €7.500</button>
-        </div>
-      </header>
-
-      <section class="fdhq-map" id="map" aria-label="Mappa tattica">
+      <section class="fdhq-map" id="map" aria-label="Mappa della città">
+        <canvas id="gl" aria-hidden="true"></canvas>
         <canvas id="cv" aria-label="Mappa della città con incendi, mezzi e idranti. Usa l'elenco delle chiamate per aprire un incendio da tastiera." role="img"></canvas>
-        <div class="fdhq-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <p class="fdhq-nogl">Questo gioco è in 3D: serve un browser con WebGL attivo.</p>
+        <h1 class="fdhq-plate"><small>Centrale operativa</small>Fire Dispatch <b>HQ</b></h1>
         <p class="fdhq-coords" id="coords" aria-hidden="true">SETTORE — · ZOOM 1.0×</p>
         <div class="fdhq-tools" role="group" aria-label="Zoom mappa">
           <button type="button" id="zoomIn" aria-label="Ingrandisci">+</button>
@@ -70,14 +27,25 @@
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8" /></svg>
           </button>
         </div>
-        <ul class="fdhq-legend" aria-label="Legenda">
-          <li><i class="lg-res"></i>Residenziale</li>
-          <li><i class="lg-tower"></i>Alto</li>
-          <li><i class="lg-ind"></i>Industriale</li>
-          <li><i class="lg-hyd"></i>Idrante</li>
-        </ul>
         <div class="fdhq-tip" id="tip" hidden></div>
         <div class="fdhq-pop" id="pop" role="dialog" aria-labelledby="popTitle" hidden></div>
+      </section>
+
+      <section class="fdhq-cap" aria-label="Stato e velocità">
+        <div class="fdhq-siren" id="code" data-code="green" role="status" aria-live="polite">
+          <span class="fdhq-dome" aria-hidden="true"><i></i></span>
+          <b class="fdhq-tape" id="codeText">CODICE VERDE</b>
+        </div>
+        <div class="fdhq-time">
+          <div class="fdhq-flip" id="clock" role="img" aria-label="Ora 08:00"></div>
+          <div class="fdhq-knob" id="knob" role="group" aria-label="Velocità simulazione">
+            <i aria-hidden="true"></i>
+            <button type="button" data-speed="0" aria-label="Pausa" title="Pausa (spazio)">STOP</button>
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="2">2×</button>
+            <button type="button" data-speed="4">4×</button>
+          </div>
+        </div>
       </section>
 
       <aside class="fdhq-side" id="side">
@@ -86,33 +54,49 @@
           <span id="handleText">Flotta · 5/5 in caserma</span>
         </button>
         <div class="fdhq-side-body" id="sideBody">
-          <dl class="fdhq-tally">
-            <div><dt>Edifici salvati</dt><dd id="saved">0</dd></div>
-            <div><dt>Crolli</dt><dd id="lost">0</dd></div>
-            <div><dt>Danni evitati</dt><dd id="avoided">€0</dd></div>
-          </dl>
-          <section class="fdhq-panel" aria-labelledby="fleetTitle">
-            <h2 id="fleetTitle"><span>Stato flotta</span><small id="fleetSum">5 in caserma</small></h2>
-            <ul class="fdhq-fleet" id="fleet"></ul>
+          <ul class="fdhq-fleet" id="fleet" aria-label="Flotta"></ul>
+
+          <section class="fdhq-meters" aria-label="Turno">
+            <div class="fdhq-dial" role="meter" aria-label="Reputazione cittadina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80" id="repMeter">
+              <svg viewBox="0 0 100 58" aria-hidden="true">
+                <path class="d1" d="M10 50A40 40 0 0 1 30 15.4" /><path class="d2" d="M30 15.4A40 40 0 0 1 70 15.4" /><path class="d3" d="M70 15.4A40 40 0 0 1 90 50" />
+                <g class="fdhq-needle"><path d="M48 50 50 16 52 50Z" /><circle cx="50" cy="50" r="6" /></g>
+              </svg>
+              <span class="fdhq-tape">FIDUCIA <b id="rep">80%</b></span>
+            </div>
+            <div class="fdhq-counts">
+              <div><span>Fondi comunali</span><div class="fdhq-drums" id="budget" role="img"></div></div>
+              <dl>
+                <div><dt>Salvi</dt><dd id="saved">0</dd></div>
+                <div><dt>Crolli</dt><dd id="lost">0</dd></div>
+                <div><dt>Danni evitati</dt><dd id="avoided">€0</dd></div>
+              </dl>
+            </div>
+            <div class="fdhq-staff">
+              <span>Squadra <b id="staff">14/14</b></span>
+              <div class="fdhq-pegs" id="pegs" aria-hidden="true"></div>
+              <button type="button" class="fdhq-hire" id="hire">+2 · €7.500</button>
+            </div>
           </section>
-          <section class="fdhq-panel fdhq-logp" aria-labelledby="logTitle">
-            <h2 id="logTitle"><span>Chiamate 112</span><small id="active">0 attive</small></h2>
-            <ol class="fdhq-log" id="log" aria-live="polite"></ol>
+
+          <section class="fdhq-printer" aria-labelledby="logTitle">
+            <div class="fdhq-paper"><ol class="fdhq-log" id="log" aria-live="polite" tabindex="0" aria-label="Chiamate, la più recente in basso"></ol></div>
+            <div class="fdhq-slot"><h2 id="logTitle">Chiamate 112</h2><small id="active">0 attive</small></div>
           </section>
         </div>
       </aside>
 
       <dialog class="fdhq-end" id="end" aria-labelledby="endTitle">
-        <p class="fdhq-eyebrow" id="endEyebrow">Rapporto di fine turno</p>
+        <p class="fdhq-over" id="endEyebrow">Rapporto di fine turno</p>
         <h2 id="endTitle">Turno concluso</h2>
         <p id="endText"></p>
-        <dl class="fdhq-tally" id="endStats"></dl>
-        <button type="button" class="fdhq-btn" id="again">Nuovo turno</button>
+        <dl id="endStats"></dl>
+        <button type="button" class="fdhq-go" id="again">Nuovo turno</button>
       </dialog>
     </main>
 
     <script src="../preview.js"></script>
     <script src="game.js"></script>
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
   </body>
 </html>
