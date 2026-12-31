@@ -333,6 +333,7 @@
     const p = preview(s, id, action);
     if (!p) return;
     b.fx = [];
+    b.move = { id, action };
     const dmg = Math.round(p.dmg * (0.92 + s.rand() * 0.16));
     f.hp = Math.max(0, f.hp - dmg);
     b.fx.push({ to: "foe", dmg, el: action === "attack" ? null : h.el, re: p.re && p.re.name });
@@ -500,7 +501,7 @@
     return "proceed";
   }
 
-  const api = { EL, HEROES, REGIONS, WISH, PITY, create, stat, here, options, travel, choose, proceed, switchTo, preview, act, wish, toggle, auto, reaction };
+  const api = { EL, HEROES, REGIONS, EVENTS, ITEMS, WISH, PITY, create, stat, here, options, travel, choose, proceed, switchTo, preview, act, wish, toggle, auto, reaction };
   if (typeof module !== "undefined") module.exports = api;
   else root.Stelle = api;
 })(this);
