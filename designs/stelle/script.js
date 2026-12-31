@@ -1,421 +1,450 @@
-// Stelle Erranti UI: renders the engine state (game.js) as gold-framed glass
-// panels, a constellation map and modal screens for battles, events and wishes.
-// In a home tile (?preview) the engine's autopilot plays the run by itself.
-(() => {
-  const G = window.Stelle;
-  const $ = (id) => document.getElementById(id);
-  const params = new URLSearchParams(location.search);
-  const preview = params.has("preview");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ROMAN = ["I", "II", "III"];
-  const NODE = { start: "Partenza", battle: "Battaglia", elite: "Élite", boss: "Boss", chest: "Forziere", fountain: "Fontana", event: "Evento" };
-  const RARITY = { 3: ["#6fa0e8", "var(--r3)"], 4: ["#a65bfa", "var(--r4)"], 5: ["#ffd175", "var(--r5)"] };
+// Stelle Erranti interface: the company is a hand of tarot cards, the moves are discs
+// on an astrolabe, meetings and rewards are cards of fate. The scene behind is world.js,
+// the rules are game.js. In a home tile (?preview) the interface hides and the engine's
+// autopilot plays the run by itself.
+import { createWorld } from "./world.js";
 
-  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const use = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
-  const elIcon = (el) => `<span class="el" style="color:${G.EL[el].color}">${use("el-" + el)}</span>`;
-  const stars = (n) => `<span class="stars" aria-label="${n} stelle">${use("star").repeat(n)}</span>`;
-  const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  const meter = (f, extra = "") => `<div class="meter" ${extra}><div class="bar"><i style="width:${f * 100}%"></i></div><b class="tip" style="left:${f * 100}%"></b></div>`;
-  const medal = (id) => {
-    const h = G.HEROES[id];
-    return `<span class="medal s${h.stars}"><b>${h.name[0]}</b>${elIcon(h.el)}</span>`;
+const G = window.Stelle;
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const preview = params.has("preview");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ROMAN = ["I", "II", "III"];
+const NODE = { start: "Partenza", battle: "Battaglia", elite: "Élite", boss: "Boss", chest: "Forziere", fountain: "Fontana", event: "Evento" };
+const LIFT = { boss: 78, elite: 40, start: 46, fountain: 30 };
+const BUSY = "Attendi…";
+const narrow = matchMedia("(max-width: 859px) and (min-height: 561px), (max-width: 639px)"); // as in style.css
+if (preview) document.documentElement.dataset.preview = "";
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const use = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
+const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const stars = (n) => `<span class="stars" role="img" aria-label="${n} stelle">${use("star").repeat(n)}</span>`;
+
+// ---------- the world, or a flat chart where WebGL is missing ----------
+function flatWorld() {
+  document.documentElement.dataset.flat = "";
+  let s, mode = "map";
+  const later = (ms, fn) => setTimeout(fn, Math.min(ms, 250)), nop = () => {};
+  return {
+    setMap: (x) => ((s = x), (mode = "map")), travel: (id, done) => done(), stage: (k) => (mode = k), strike: (m, on, end) => (m.hits.forEach(on), later(250, end)),
+    wish: (o, done) => ((mode = "wish"), done()), endWish: nop, frame: nop, resize: nop, portraits: () => ({}), after: later, status: nop, party: nop,
+    clearStage: () => (mode = "map"), refresh: nop, active: nop, setNight: nop, setInset: nop, pan: nop, zoom: nop,
+    where: (w) => (typeof w === "number" ? { x: (0.06 + (s.map[w].x / 1000) * 0.88) * innerWidth, y: (0.3 + (s.map[w].y / 560) * 0.36) * innerHeight } : { x: innerWidth * (w === "foe" ? 0.7 : 0.3), y: innerHeight * 0.45 }),
+    get mode() { return mode; },
   };
+}
+let world;
+try {
+  world = createWorld($("world"), G, { reduced });
+} catch (e) {
+  console.warn("WebGL non disponibile: mappa piana.", e);
+  world = flatWorld();
+}
+const faces = world.portraits();
 
-  // corner ornaments: a lanceolate diamond with two gold rules along the border
-  const ORN = `<svg viewBox="0 0 26 26"><path d="M1 1 9.6 4.6 13 13 4.6 9.6Z" fill="url(#gold)"/><path d="M12.5 7H26M7 12.5V26" stroke="currentColor" stroke-width="1.4"/><circle cx="17" cy="7" r="1.6" fill="currentColor"/><circle cx="7" cy="17" r="1.6" fill="currentColor"/></svg>`;
-  function decorate(el) {
-    ["tl", "tr", "bl", "br"].forEach((c) => el.insertAdjacentHTML("beforeend", `<i class="orn ${c}" aria-hidden="true">${ORN}</i>`));
+// ---------- sky: night or day ----------
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("themeIcon").setAttribute("href", t === "night" ? "#i-sun" : "#i-moon");
+  $("themeTxt").textContent = t === "night" ? "Giorno" : "Notte";
+  world.setNight(t === "night");
+}
+let saved = null;
+try { saved = localStorage.getItem("stelle-theme"); } catch (e) {}
+setTheme(params.get("tema") === "pergamena" || (!preview && saved === "parchment") ? "parchment" : "night");
+$("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "night" ? "parchment" : "night";
+  setTheme(t);
+  try { localStorage.setItem("stelle-theme", t); } catch (e) {}
+};
+
+// ---------- run ----------
+let s, lock = false;
+function newRun() {
+  s = G.create(+params.get("seed") || (Math.random() * 1e9) | 0);
+  lock = false;
+  if (preview) {
+    // the tile opens on the dragon, with a company strong enough to go on to the gorges
+    s.roster.kael = { lvl: 1, xp: 0, cons: 0, bonus: 0, hp: 1050, energy: 0, cd: 0 };
+    s.party = ["kael", "brann", "lin", "aria"];
+    for (const id of s.party) s.roster[id].bonus = 70;
+    s.map[0].next = [s.map.length - 1];
   }
-  document.querySelectorAll(".panel.frame").forEach(decorate);
+  world.setMap(s);
+  render();
+}
+const setMode = (m) => {
+  document.body.dataset.mode = m;
+  $("foe").hidden = $("dial").hidden = m !== "battle";
+  layout();
+};
+// tell the world how much of the screen the interface covers
+function layout() {
+  if (preview) return world.setInset(0, 0);
+  const m = document.body.dataset.mode, small = narrow.matches, card = !$("fate").hidden;
+  world.setInset(card && small ? $("fate").offsetHeight : m === "battle" ? (small ? 230 : 110) : small ? 190 : 40, card && !small ? $("fate").offsetWidth + 40 : 0);
+}
 
-  // ---------- theme ----------
-  const MOON = "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z";
-  const SUN = "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1";
-  function setTheme(t) {
-    document.documentElement.dataset.theme = t;
-    $("themeIcon").setAttribute("d", t === "night" ? SUN : MOON);
-    try { localStorage.setItem("stelle-theme", t); } catch (e) {}
+// ---------- map ----------
+let marks = [];
+function renderMap() {
+  const open = G.options(s), here = G.here(s), old = document.activeElement && document.activeElement.dataset.id;
+  $("marks").innerHTML = s.map
+    .filter((n) => n !== here && !n.done)
+    .map((n) => {
+      const on = open.includes(n.id);
+      return on
+        ? `<button class="mark open ${n.type}" data-id="${n.id}" aria-label="Vai a: ${NODE[n.type]}"><i>${use("n-" + n.type)}</i><b>${NODE[n.type]}</b></button>`
+        : `<span class="mark ${n.type}" data-id="${n.id}" title="${NODE[n.type]}"><i>${use("n-" + n.type)}</i>${n.type === "boss" ? "<b>Boss</b>" : ""}</span>`;
+    })
+    .join("");
+  marks = [...$("marks").children].map((el) => ({ el, id: +el.dataset.id, open: el.tagName === "BUTTON", lift: LIFT[s.map[+el.dataset.id].type] || 27 }));
+  if (old && open.includes(+old)) $("marks").querySelector(`[data-id="${old}"]`).focus();
+
+  $("regionName").textContent = G.REGIONS[s.region].name;
+  $("regionNum").textContent = "Stelle Erranti · Regione " + ROMAN[s.region];
+  // the journey: eighteen stars on the vault, a crown for each boss
+  const step = s.region * 6 + here.layer;
+  let svg = `<path d="M20 88Q320 -44 620 88" class="line"/>`;
+  for (let i = 0; i < 18; i++) {
+    const t = i / 17, x = 20 + 600 * t, y = 88 * (1 - t) ** 2 - 88 * t * (1 - t) + 88 * t * t, boss = i % 6 === 5, r = boss ? 11 : i === step ? 10 : 6;
+    svg += `<svg x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" class="${i < step ? "past" : i === step ? "now" : "next"}"><use href="#${boss ? "n-boss" : "star"}"/></svg>`;
   }
-  let saved = null;
-  try { saved = localStorage.getItem("stelle-theme"); } catch (e) {}
-  setTheme(params.get("tema") === "pergamena" ? "parchment" : preview ? "night" : saved || "night");
-  $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "night" ? "parchment" : "night");
-
-  // ---------- run ----------
-  let s, sky;
-  function newRun() {
-    s = G.create(+params.get("seed") || (Math.random() * 1e9) | 0);
-    sky = null;
-    render();
-  }
-
-  // ---------- map ----------
-  // on narrow screens the map runs top to bottom instead of left to right
-  const vertical = () => innerWidth < 720;
-  const P = (n) => (vertical() ? { x: n.y, y: n.x } : n);
-
-  function skyFor() {
-    // background stars and rings, fixed for each region's map
-    const v = vertical(), w = v ? 560 : 1000, h = v ? 1000 : 560, cx = w / 2, cy = h / 2;
-    if (sky && sky.map === s.map && sky.v === v) return sky.svg;
-    let r = s.seed + s.region * 977;
-    const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-    let svg = `<g class="rings"><circle cx="${cx}" cy="${cy}" r="120"/><circle cx="${cx}" cy="${cy}" r="210"/><circle cx="${cx}" cy="${cy}" r="320" stroke-dasharray="2 8"/><circle cx="${cx}" cy="${cy}" r="440"/></g>`;
-    for (let i = 0; i < 90; i++) {
-      const sz = rand() * 1.6 + 0.4;
-      svg += `<circle class="bgstar" cx="${(rand() * w).toFixed(1)}" cy="${(rand() * h).toFixed(1)}" r="${sz.toFixed(2)}" opacity="${(0.15 + rand() * 0.5).toFixed(2)}"/>`;
-    }
-    sky = { map: s.map, v, svg };
-    return svg;
-  }
-
-  function renderMap() {
-    const open = G.options(s);
-    const here = G.here(s);
-    const walked = new Set(); // edges along the path taken: done nodes linked to done nodes
-    s.map.forEach((n) => n.next.forEach((m) => s.map[m].done && n.done && walked.add(n.id + "-" + m)));
-    let edges = "", nodes = "";
-    s.map.forEach((n) =>
-      n.next.forEach((m) => {
-        const t = P(s.map[m]), a = P(n);
-        const cls = walked.has(n.id + "-" + m) ? "walked" : n === here && open.includes(m) ? "open" : "";
-        edges += `<line class="edge ${cls}" x1="${a.x}" y1="${a.y}" x2="${t.x}" y2="${t.y}"/>`;
-      })
-    );
-    s.map.forEach((node) => {
-      const n = { ...node, ...P(node) };
-      const isOpen = open.includes(n.id), r = n.type === "boss" ? 30 : 22;
-      const cls = ["node", n.type, n.done ? "done" : "", isOpen ? "open" : "", node === here ? "here" : ""].join(" ");
-      const attrs = isOpen ? `tabindex="0" role="button" aria-label="Vai a: ${NODE[n.type]}" data-id="${n.id}"` : `aria-hidden="true"`;
-      nodes += `<g class="${cls}" ${attrs}>
-        <circle class="ring" cx="${n.x}" cy="${n.y}" r="${r + 5}"/>
-        <circle class="disc" cx="${n.x}" cy="${n.y}" r="${r}"/>
-        <svg class="glyph" x="${n.x - r * 0.55}" y="${n.y - r * 0.55}" width="${r * 1.1}" height="${r * 1.1}"><use href="#n-${n.type}"/></svg>
-        ${isOpen || n.type === "boss" ? `<text x="${n.x}" y="${n.y + r + 22}">${NODE[n.type]}</text>` : ""}
-      </g>`;
-    });
-    const hp = P(here);
-    const you = `<svg class="you" x="${hp.x - 17}" y="${hp.y - 52}" width="34" height="34"><use href="#star"/></svg>`;
-    $("map").setAttribute("viewBox", vertical() ? "0 0 560 1000" : "0 0 1000 560");
-    $("map").innerHTML = skyFor() + edges + nodes + you;
-
-    const R = G.REGIONS[s.region];
-    $("mapTitle").textContent = R.name;
-    $("regionName").textContent = R.name;
-    $("regionNum").textContent = "Regione " + ROMAN[s.region];
-    const step = s.region * 6 + here.layer + 1, f = step / 18;
-    $("journeyBar").style.width = f * 100 + "%";
-    $("journeyTip").style.left = f * 100 + "%";
-    $("journeyTxt").textContent = `Tappa ${step} / 18`;
-  }
-
-  $("map").addEventListener("click", (e) => {
-    const g = e.target.closest("[data-id]");
-    if (g) go(+g.dataset.id);
-  });
-  $("map").addEventListener("keydown", (e) => {
-    const g = e.target.closest("[data-id]");
-    if (g && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      go(+g.dataset.id);
-    }
-  });
-  function go(id) {
-    if (G.travel(s, id)) render();
-  }
-
-  // ---------- side panels ----------
-  function renderRoster() {
-    const fighting = s.screen && s.screen.type === "battle";
-    $("roster").innerHTML = Object.keys(s.roster)
-      .map((id) => {
-        const h = G.HEROES[id], r = s.roster[id], st = G.stat(s, id), inP = s.party.includes(id);
-        return `<button class="hero ${inP ? "in" : "out"} ${r.hp <= 0 ? "ko" : ""}" data-id="${id}" ${fighting ? "disabled" : ""} aria-pressed="${inP}">
-          ${medal(id)}
-          <span class="h-top"><b>${h.name}</b><small>${stars(h.stars)} · Liv. ${r.lvl}${r.cons ? ` · C${r.cons}` : ""}</small></span>
-          <span class="h-bars">${meter(Math.max(0, r.hp) / st.maxhp)}<span>${num(Math.max(0, r.hp))} / ${num(st.maxhp)}</span></span>
-        </button>`;
-      })
-      .join("");
-    $("partyCount").textContent = `${s.party.length} / 4`;
-  }
-  $("roster").addEventListener("click", (e) => {
-    const b = e.target.closest(".hero");
-    if (!b) return;
-    G.toggle(s, b.dataset.id);
-    renderRoster();
-  });
-
-  function renderLog() {
-    $("log").innerHTML = s.log.map((l) => `<li class="${l.tone || ""}">${esc(l.text)}</li>`).join("");
-  }
-
-  // ---------- modal screens ----------
-  const crest = `<div class="crest" aria-hidden="true"><i></i>${use("star")}<i></i></div>`;
-  function openModal(html, cls = "") {
-    const m = $("modal");
-    m.className = "modal frame " + cls;
-    m.innerHTML = html;
-    decorate(m);
-    $("overlay").hidden = false;
-    if (!preview) {
-      const f = m.querySelector("button:not(:disabled)");
-      if (f) f.focus({ preventScroll: true });
+  $("journey").innerHTML = svg;
+  $("journey").setAttribute("aria-label", `Tappa ${step + 1} di 18`);
+}
+function placeMarks() {
+  const show = world.mode === "map";
+  $("marks").classList.toggle("on", show);
+  if (!show) return;
+  const top = Math.max(0, Math.min(narrow.matches ? 205 : 130, innerHeight * 0.36));
+  for (const m of marks) {
+    m.p = world.where(m.id, m.lift);
+    // a place you can go to never leaves the screen
+    if (m.open) {
+      m.p.x = Math.max(58, Math.min(innerWidth - 58, m.p.x));
+      m.p.y = Math.max(top, Math.min(innerHeight - 40, m.p.y));
     }
   }
-  const closeModal = () => ($("overlay").hidden = true);
-
-  function renderScreen() {
+  // nor does it hide behind the one below it
+  const open = marks.filter((m) => m.open).sort((a, b) => b.p.y - a.p.y);
+  open.forEach((m, i) => {
+    const under = open[i - 1];
+    if (under && Math.abs(under.p.x - m.p.x) < 95) m.p.y = Math.min(m.p.y, under.p.y - (innerHeight > 560 ? 104 : 72));
+  });
+  for (const { el, p } of marks) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+}
+$("marks").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) go(+b.dataset.id);
+});
+function go(id) {
+  if (lock || !G.travel(s, id)) return;
+  lock = true;
+  renderMap();
+  setMode("walk");
+  $("wishBtn").disabled = true;
+  world.travel(id, () => {
     const sc = s.screen;
-    if (s.over) return renderOver();
-    if (!sc) return closeModal();
-    if (sc.type === "battle") return renderBattle(sc, true);
-    if (sc.type === "event") {
-      const e = sc.event;
-      return openModal(
-        `${crest}<p class="eyebrow">Evento</p><h2 id="modalTitle">${esc(e.title)}</h2><p class="body">${esc(e.text)}</p>
-        <div class="choices">${e.options
-          .map((o, i) => `<button class="btn ${i ? "ghost" : "primary"}" data-choice="${i}" ${o.ok && !o.ok(s) ? "disabled" : ""}><span>${esc(o.label)}</span><small>${esc(o.sub)}</small></button>`)
-          .join("")}</div>`
-      );
+    if (sc.type === "battle") {
+      world.stage("battle", sc);
+      setMode("battle");
+      renderHand();
+      renderFoe(sc);
+      renderDial(sc, false);
+      say(`${sc.foe.name} ti sbarra la strada.`);
+      world.after(reduced ? 50 : 900, () => ((lock = false), render()));
+    } else {
+      world.stage("scene", sc.type === "event" ? G.EVENTS.indexOf(sc.event) : -1);
+      world.after(reduced ? 50 : 650, () => ((lock = false), render()));
     }
-    if (sc.type === "result")
-      return openModal(
-        `${crest}<p class="eyebrow">${sc.boss ? "Regione liberata" : "Esito"}</p><h2 id="modalTitle">${esc(sc.title)}</h2><p class="body">${esc(sc.text)}</p>
-        ${sc.gems ? `<div class="reward"><span class="gem">${use("star")}</span>+${sc.gems}</div>` : ""}
-        <div class="actions"><button class="btn primary" data-go>${use("star")}<span>${sc.boss ? (s.region === 2 ? "Verso le stelle" : "Prossima regione") : "Continua"}</span></button></div>`
-      );
-    if (sc.type === "wish") return renderWish(sc.out);
+  });
+}
+
+// ---------- the hand of cards ----------
+function renderHand() {
+  const b = s.screen && s.screen.type === "battle" ? s.screen : null;
+  const ids = b ? s.party : [...s.party, ...Object.keys(s.roster).filter((id) => !s.party.includes(id))];
+  const old = document.activeElement && document.activeElement.dataset.hero;
+  $("hand").style.setProperty("--n", ids.length);
+  $("hand").innerHTML = ids
+    .map((id, i) => {
+      const h = G.HEROES[id], r = s.roster[id], st = G.stat(s, id), hp = Math.max(0, r.hp), inP = s.party.includes(id), on = b && b.active === id;
+      const re = b && !on && hp > 0 && h.el !== b.foe.el && G.reaction(b.foe.aura, h.el);
+      const lit = Array.from({ length: 5 }, (_, k) => `<i class="${r.energy >= (k + 1) * 20 ? "on" : ""}"></i>`).join("");
+      const what = b ? `Schiera ${h.name}` : inP ? `${h.name}, in compagnia: tocca per congedare` : `${h.name}, in riserva: tocca per chiamare`;
+      return `<button class="card ${on ? "active" : ""} ${inP ? "" : "out"} ${hp <= 0 ? "ko" : ""}" data-hero="${id}" style="--el:${G.EL[h.el].color};--k:${i - (ids.length - 1) / 2}" ${b && hp <= 0 ? "disabled" : ""} aria-pressed="${b ? on : inP}" aria-label="${what}. Livello ${r.lvl}, ${num(hp)} PV su ${num(st.maxhp)}">
+        ${re ? `<span class="re">${re.name}</span>` : ""}
+        <span class="pic">${faces[id] ? `<img src="${faces[id]}" alt="" draggable="false">` : `<b class="initial">${h.name[0]}</b>`}</span>
+        <span class="lv">${r.lvl}</span><span class="elm">${use("el-" + h.el)}</span>
+        <span class="name">${h.name}${r.cons ? `<sup>${r.cons}</sup>` : ""}</span>
+        <span class="hp"><i style="width:${(hp / st.maxhp) * 100}%"></i><b>${num(hp)}</b></span>
+        ${b ? `<span class="pips">${lit}</span>` : ""}
+      </button>`;
+    })
+    .join("");
+  if (old) ($("hand").querySelector(`[data-hero="${old}"]:not(:disabled)`) || { focus() {} }).focus({ preventScroll: true });
+}
+$("hand").addEventListener("click", (e) => {
+  const c = e.target.closest(".card");
+  if (!c || lock || s.over) return;
+  const id = c.dataset.hero, b = s.screen;
+  if (b && b.type === "battle") {
+    if (b.active === id) return;
+    G.switchTo(s, id);
+    world.active(id);
+    hold(400);
+    render();
+  } else if (!b) {
+    const n = s.party.length, was = s.party.includes(id);
+    G.toggle(s, id);
+    if (s.party.length === n) return say(was ? "Almeno un viandante deve restare in compagnia." : "La compagnia è al completo: congeda qualcuno prima.");
+    world.refresh();
+    say(`${G.HEROES[id].name} ${was ? "resta in riserva" : "si unisce alla compagnia"}.`);
+    renderHand();
   }
+});
+const hold = (ms) => ((lock = true), world.after(ms, () => (lock = false)));
+const say = (t) => ($("say").textContent = t);
 
-  function renderOver() {
-    const won = s.over === "vittoria";
-    openModal(
-      `${crest}<p class="eyebrow">${won ? "Fine del viaggio" : "Viaggio interrotto"}</p>
-      <h2 id="modalTitle">${won ? "La regina dell'inverno è caduta" : "La compagnia si è arresa"}</h2>
-      <p class="body">${won ? "Le tre regioni sono libere e il cielo torna a brillare. Il tuo nome entra nelle cronache dei viandanti." : `Il viaggio si ferma nei ${G.REGIONS[s.region].name}. Le stelle aspettano un altro tentativo.`}</p>
-      <div class="tags" style="margin-top:18px">
-        <span class="tag">${use("n-battle")}${s.stats.battles} battaglie vinte</span>
-        <span class="tag">${use("el-anemo")}${s.stats.reactions} reazioni</span>
-        <span class="tag">${use("n-elite")}colpo migliore ${num(s.stats.best)}</span>
-        <span class="tag">${use("star")}${s.stats.wishes} desideri</span>
-      </div>
-      <div class="actions"><button class="btn primary" data-new>${use("star")}<span>Nuovo viaggio</span></button></div>`
-    );
-  }
-
-  function renderWish(o) {
-    const [rc, rb] = RARITY[o.stars];
-    const h = o.id && G.HEROES[o.id];
-    const card = h
-      ? `<div class="card" style="--rb:${rb}">${medal(o.id).replace("medal", "medal big")}<h3>${h.name}</h3><small>${h.title} · ${G.EL[h.el].name}</small>${stars(o.stars)}</div>`
-      : `<div class="card" style="--rb:${rb}"><span class="medal">${use("n-elite", "item")}</span><h3>${esc(o.item)}</h3><small>Arma</small>${stars(3)}</div>`;
-    const text = h
-      ? o.fresh ? `${h.name} si unisce ai tuoi viandanti!` : o.dupe ? `${h.name} risveglia una costellazione: +10% di attacco.` : `${h.name} è già al massimo: ricevi 40 gemme.`
-      : `+6 di attacco per ${G.HEROES[o.to].name}.`;
-    openModal(
-      `<div class="wish-fx" aria-hidden="true"><div class="rays" style="--rc:${rc}"></div><div class="meteor" style="--rc:${rc}"></div></div>
-      <p class="eyebrow" style="position:relative">Desiderio</p>
-      <div style="position:relative;--rc:${rc}">${card}<div class="wish-text"><h2 id="modalTitle">${o.stars === 5 ? "Leggendario!" : o.stars === 4 ? "Epico!" : "Una nuova arma"}</h2><p>${esc(text)}</p>
-      <p class="pity">5★ garantito entro ${G.PITY - s.pity} desideri</p></div></div>
-      <div class="actions" style="position:relative"><button class="btn primary" data-wish ${s.gems < G.WISH ? "disabled" : ""}>${use("star")}<span>Ancora</span><small>${G.WISH}</small></button><button class="btn ghost" data-go><span>Chiudi</span></button></div>`,
-      "wish"
-    );
-  }
-
-  function renderBattle(b, live) {
-    const f = b.foe, R = G.REGIONS[s.region], a = b.active, h = G.HEROES[a], r = s.roster[a];
-    const kind = { battle: "Battaglia", elite: "Élite", boss: "Boss" }[b.kind];
-    const sk = live && G.preview(s, a, "skill"), bu = live && G.preview(s, a, "burst"), at = live && G.preview(s, a, "attack");
-    const tags = [];
-    tags.push(f.aura ? `<span class="tag">${elIcon(f.aura)}Aura: ${G.EL[f.aura].name}</span>` : `<span class="tag">Nessuna aura</span>`);
-    if (f.frozen) tags.push(`<span class="tag" style="color:var(--cryo)">${use("el-cryo")}Congelato</span>`);
-    else if (f.intent === "charge") tags.push(`<span class="tag warn">${use("n-elite")}Sta caricando un colpo potente</span>`);
-    else if (f.intent === "sweep") tags.push(`<span class="tag warn">${use("n-boss")}Prepara un attacco su tutti</span>`);
-    else tags.push(`<span class="tag">${use("n-battle")}Colpo da ~${num(f.atk)}</span>`);
-    if (f.vuln) tags.push(`<span class="tag" style="color:var(--electro)">${use("el-electro")}Difese rotte</span>`);
-    if (f.burn) tags.push(`<span class="tag" style="color:var(--pyro)">${use("el-pyro")}In fiamme</span>`);
-    if (b.shield) tags.push(`<span class="tag" style="color:var(--geo)">${use("el-geo")}Scudo ${num(b.shield)}</span>`);
-
-    const chips = s.party
-      .map((id) => {
-        const rr = s.roster[id], st = G.stat(s, id), hh = G.HEROES[id];
-        const re = id !== a && rr.hp > 0 && hh.el !== f.el && G.reaction(f.aura, hh.el);
-        const pips = Array.from({ length: 5 }, (_, i) => `<i class="${rr.energy >= (i + 1) * 20 ? "on" : ""}"></i>`).join("");
-        return `<button class="chip ${id === a ? "on" : ""}" data-switch="${id}" ${rr.hp <= 0 || !live ? "disabled" : ""} aria-pressed="${id === a}" aria-label="${hh.name}, ${num(Math.max(0, rr.hp))} PV">
-          ${re ? `<span class="hint-re">${re.name}</span>` : ""}${b.shield && id === a ? `<span class="shield"></span>` : ""}
-          ${medal(id)}<b class="n">${hh.name}</b>${meter(Math.max(0, rr.hp) / st.maxhp)}<span class="pips">${pips}</span></button>`;
-      })
-      .join("");
-
-    const dis = (p) => (live && p ? "" : "disabled");
-    openModal(
-      `<div class="battle-top"><span>${R.name} · ${kind}</span><span>Turno ${b.turn}</span></div>
-      <div class="foe ${f.frozen ? "frozen" : ""}" id="foe" style="--c:${G.EL[f.el].color}">
-        <div class="foe-orb"><span class="halo"></span><span class="rings"></span><span class="core">${use("el-" + f.el)}</span></div>
-        <h3 id="modalTitle">${esc(f.name)}</h3>
-        <div class="foe-hp">${meter(f.hp / f.maxhp)}<span>${num(f.hp)} / ${num(f.maxhp)}</span></div>
-        <div class="tags">${tags.join("")}</div>
-      </div>
-      <div class="banner" id="banner"></div>
-      <div class="team" style="--n:${s.party.length}">${chips}</div>
-      <div class="moves">
-        <button class="btn ghost" data-act="attack" ${dis(at)}><span class="lbl">Attacco<small>~${num(at ? at.dmg : 0)} danni</small></span></button>
-        <button class="btn primary" data-act="skill" ${dis(sk)}>${use("el-" + h.el)}<span class="lbl">${esc(h.skill)}<small>${sk ? `~${num(sk.dmg)}${sk.re ? " · " + sk.re.name : ""}` : `ricarica ${r.cd}`}</small></span></button>
-        <button class="burst ${bu ? "ready" : ""}" data-act="burst" style="--c:${G.EL[h.el].color};--e:${r.energy}" ${dis(bu)} aria-label="${esc(h.burst)}: energia ${r.energy}%">${use("el-" + h.el)}<span>${bu ? esc(h.burst) : r.energy + "%"}</span></button>
-      </div>
-      <p class="blog" aria-live="polite">${esc(b.last || `${h.name} è in prima linea. Applica un elemento, poi cambia viandante per scatenare una reazione.`)}</p>`,
-      "wide battle"
-    );
-  }
-
-  // floating numbers and the reaction banner for the last exchange
-  function effects(b) {
-    const m = $("modal");
-    let delay = 0;
-    b.fx.forEach((x) => {
-      const host = x.to === "foe" ? m.querySelector("#foe") : m.querySelector(`[data-switch="${x.to}"]`);
-      if (!host) return;
-      const color = x.el ? G.EL[x.el].color : "#fff";
-      const span = document.createElement("span");
-      span.className = "float";
-      span.style.color = color;
-      span.style.animationDelay = delay + "ms";
-      span.style.top = x.to === "foe" ? "35%" : "10%";
-      span.innerHTML = (x.dmg ? num(x.dmg) : x.shield ? "Parato" : "0") + (x.re ? `<small>${esc(x.re)}</small>` : "");
-      host.appendChild(span);
-      if (x.to === "foe") host.classList.add("hit");
-      else host.classList.add("hurt");
-      delay += 220;
+// ---------- battle ----------
+function renderFoe(b) {
+  const f = b.foe, tags = [];
+  const tag = (icon, text, el) => tags.push(`<li ${el ? `style="--c:${G.EL[el].color}"` : ""} class="${el ? "el" : ""}">${use(icon)}${text}</li>`);
+  if (f.frozen) tag("el-cryo", "Congelato", "cryo");
+  else if (f.intent === "charge") tags.push(`<li class="warn">${use("n-elite")}Carica un colpo potente</li>`);
+  else if (f.intent === "sweep") tags.push(`<li class="warn">${use("n-boss")}Sta per colpire tutti</li>`);
+  else tag("i-sword", `Colpo da ~${num(f.atk)}`);
+  if (f.aura) tag("el-" + f.aura, `Aura: ${G.EL[f.aura].name}`, f.aura);
+  if (f.vuln) tag("el-electro", "Difese rotte", "electro");
+  if (f.burn) tag("el-pyro", "In fiamme", "pyro");
+  if (b.shield) tag("el-geo", `Scudo ${num(b.shield)}`, "geo");
+  $("foe").style.setProperty("--c", G.EL[f.el].color);
+  if (!$("foe").firstChild) $("foe").innerHTML = `<p></p><h2></h2><div class="bar"><i></i><b></b></div><ul></ul>`;
+  const [p, h, bar, ul] = $("foe").children;
+  p.textContent = `${{ battle: "Battaglia", elite: "Élite", boss: "Boss" }[b.kind]} · Turno ${b.turn}`;
+  h.innerHTML = use("el-" + f.el) + esc(f.name);
+  bar.firstChild.style.width = (f.hp / f.maxhp) * 100 + "%";
+  bar.lastChild.textContent = `${num(f.hp)} / ${num(f.maxhp)}`;
+  ul.innerHTML = tags.join("");
+}
+function renderDial(b, live) {
+  const a = b.active, h = G.HEROES[a], r = s.roster[a], old = document.activeElement && document.activeElement.dataset.act;
+  const can = (x) => (b.foe.hp > 0 && r.hp > 0 ? G.preview(s, a, x) : null);
+  const at = can("attack"), sk = can("skill"), bu = can("burst");
+  const disc = (act, icon, label, p, none, extra = "") =>
+    `<button class="disc ${act} ${p ? "ready" : ""}" data-act="${act}" ${p ? "" : "disabled"} style="${extra}"><span class="face">${use(icon)}</span><span class="lbl">${esc(label)}<small>${p ? `~${num(p.dmg)}${p.re ? " · " + p.re.name : ""}` : none}</small></span></button>`;
+  $("dial").style.setProperty("--el", G.EL[h.el].color);
+  $("dial").classList.toggle("wait", !live);
+  $("dial").innerHTML =
+    `<svg class="orbits" viewBox="0 0 420 236" aria-hidden="true"><circle cx="330" cy="114" r="92"/><circle cx="330" cy="114" r="155"/><circle cx="330" cy="114" r="280" stroke-dasharray="2 9"/></svg>` +
+    disc("attack", "i-sword", "Attacco", at, BUSY) +
+    disc("skill", "el-" + h.el, h.skill, sk, r.cd ? `pronta fra ${r.cd}` : BUSY) +
+    disc("burst", "el-" + h.el, h.burst, bu, `energia ${r.energy}%`, `--e:${r.energy}`);
+  if (old && live) ($("dial").querySelector(`[data-act="${old}"]:not(:disabled)`) || $("dial").querySelector("button:not(:disabled)") || $("hand").querySelector("button")).focus({ preventScroll: true });
+}
+$("dial").addEventListener("click", (e) => {
+  const b = e.target.closest(".disc");
+  if (b && !b.disabled) act(b.dataset.act);
+});
+function act(action) {
+  const b = s.screen;
+  if (lock || !b || b.type !== "battle" || !G.preview(s, b.active, action)) return;
+  exchange(b, () => G.act(s, action));
+}
+// let the engine resolve a turn, then play its blows one by one
+function exchange(b, fn) {
+  const before = b.active;
+  fn();
+  lock = true;
+  const move = b.move, el = G.HEROES[move.id].el, killed = b.foe.hp <= 0;
+  const blow = () => {
+    $("dial").classList.add("wait");
+    say(b.last);
+    world.strike({ actor: move.id, action: move.action, el, hits: b.fx, killed }, (x) => {
+      renderFoe(b);
+      world.status(b);
+      if (x.to !== "foe" && s.screen === b) renderHand();
+      float(x);
+    }, () => {
+      lock = false;
+      if (s.screen === b && !s.over) world.active(b.active);
+      else world.stage("scene", -1, true);
+      render();
     });
-    const re = b.fx.find((x) => x.re && x.re !== "Bruciatura");
-    if (re) {
-      const ban = m.querySelector("#banner");
-      ban.textContent = re.re;
-      ban.style.color = G.EL[re.el].color;
-      ban.classList.add("show");
-    }
-  }
-
-  // run an engine call that may resolve a battle; show its blows first
-  function play(fn) {
-    const before = s.screen;
-    fn();
-    if (before && before.type === "battle" && before.fx.length) {
-      if (s.screen === before && !s.over) {
-        render();
-        effects(before);
-      } else {
-        renderBattle(before, false);
-        effects(before);
-        lock = true;
-        setTimeout(() => ((lock = false), render()), reduced ? 300 : 1100);
-        renderSide();
-      }
-    } else render();
-  }
-  let lock = false;
-
-  $("modal").addEventListener("click", (e) => {
-    if (lock) return;
-    const t = e.target.closest("button");
-    if (!t || t.disabled) return;
-    if (t.dataset.act) play(() => G.act(s, t.dataset.act));
-    else if (t.dataset.switch) {
-      G.switchTo(s, t.dataset.switch);
-      render();
-    } else if (t.dataset.choice) {
-      G.choose(s, +t.dataset.choice);
-      render();
-    } else if ("go" in t.dataset) {
-      G.proceed(s);
-      render();
-    } else if ("wish" in t.dataset) {
-      G.wish(s);
-      render();
-    } else if ("new" in t.dataset) newRun();
-  });
-
-  $("wishBtn").onclick = () => {
-    if (G.wish(s)) render();
   };
+  if (before === move.id) return blow();
+  const next = b.active;
+  b.active = move.id;
+  world.active(move.id);
+  b.active = next;
+  world.after(400, blow);
+}
+// numbers and the name of the reaction
+function float(x) {
+  const p = world.where(x.to, x.to === "foe" ? 17 : 15);
+  if (!p) return;
+  const el = document.createElement("span");
+  el.className = x.to === "foe" ? "big" : "";
+  el.textContent = x.dmg ? num(x.dmg) : x.shield ? "Parato" : "0";
+  el.style.cssText = `left:${p.x + (Math.random() - 0.5) * 50}px;top:${p.y}px;--c:${x.el ? G.EL[x.el].color : "#fff6dc"}`;
+  $("floats").append(el);
+  setTimeout(() => el.remove(), 1300);
+  if (x.re && x.re !== "Bruciatura") {
+    const b = $("banner");
+    b.textContent = x.re;
+    b.style.setProperty("--c", G.EL[x.el].color);
+    b.classList.remove("show");
+    void b.offsetWidth;
+    b.classList.add("show");
+  }
+}
 
-  function renderSide() {
-    $("gems").textContent = num(s.gems);
-    $("wishBtn").disabled = s.gems < G.WISH || !!s.screen || !!s.over;
-    renderRoster();
-    renderLog();
+// ---------- cards of fate ----------
+function fate(numeral, title, body, actions, cls = "") {
+  $("fate").className = cls;
+  $("fate").innerHTML = `<div class="in"><p class="numeral">${numeral}</p><h2 id="fateTitle">${esc(title)}</h2>${body}<div class="acts">${actions}</div></div>`;
+  $("fate").hidden = false;
+  layout();
+  const f = $("fate").querySelector("button:not(:disabled)");
+  if (f && !preview) f.focus({ preventScroll: true });
+}
+const seal = (attr, label, sub = "", off = false) => `<button ${attr} ${off ? "disabled" : ""}><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</button>`;
+function renderFate() {
+  const sc = s.screen;
+  if (s.over) {
+    const won = s.over === "vittoria", t = s.stats;
+    return fate(won ? "XXI · Il Mondo" : "XIII · La Fine", won ? "La regina dell'inverno è caduta" : "La compagnia si è arresa",
+      `<p>${won ? "Le tre regioni sono libere e il cielo torna a brillare. Il tuo nome entra nelle cronache dei viandanti." : `Il viaggio si ferma nei ${G.REGIONS[s.region].name}. Le stelle aspettano un altro tentativo.`}</p>
+      <dl><div><dt>Battaglie vinte</dt><dd>${t.battles}</dd></div><div><dt>Reazioni</dt><dd>${t.reactions}</dd></div><div><dt>Colpo migliore</dt><dd>${num(t.best)}</dd></div><div><dt>Desideri</dt><dd>${t.wishes}</dd></div></dl>`,
+      seal("data-new", "Nuovo viaggio"));
   }
-  function render() {
-    renderMap();
-    renderSide();
-    renderScreen();
-  }
+  if (!sc || sc.type === "battle") return void ($("fate").hidden = true);
+  if (sc.type === "event")
+    return fate("X · La Ruota", sc.event.title, `<p>${esc(sc.event.text)}</p>`, sc.event.options.map((o, i) => seal(`data-choice="${i}"`, o.label, o.sub, o.ok && !o.ok(s))).join(""));
+  if (sc.type === "result")
+    return fate(sc.boss ? "XIX · Il Sole" : "XVII · Le Stelle", sc.title, `<p>${esc(sc.text)}</p>${sc.gems ? `<p class="gems">${use("star")}+${sc.gems}</p>` : ""}`,
+      seal("data-go", sc.boss ? (s.region === 2 ? "Verso le stelle" : "Prossima regione") : "Continua"));
+  const o = sc.out, h = o.id && G.HEROES[o.id];
+  const text = h
+    ? o.fresh ? `${h.name} si unisce ai tuoi viandanti!` : o.dupe ? `${h.name} risveglia una costellazione: +10% di attacco.` : `${h.name} è già al massimo: ricevi 40 gemme.`
+    : `+6 di attacco per ${G.HEROES[o.to].name}.`;
+  fate(o.stars === 5 ? "Leggendario" : o.stars === 4 ? "Epico" : "Arma", h ? h.name : o.item,
+    `${stars(o.stars)}${h ? `<p class="who">${use("el-" + h.el)}${h.title}</p>` : ""}<p>${esc(text)}</p><p class="fine">5★ garantito entro ${G.PITY - s.pity} desideri</p>`,
+    seal("data-wish", "Ancora", `${G.WISH} gemme`, s.gems < G.WISH) + seal("data-go", "Torna in viaggio"), "r" + o.stars);
+}
+$("fate").addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t || t.disabled || lock) return;
+  const d = t.dataset;
+  if (d.choice) (G.choose(s, +d.choice), render());
+  else if ("go" in d) proceed();
+  else if ("wish" in d) makeWish();
+  else if ("new" in d) newRun();
+});
+function proceed() {
+  const r = s.region, wished = s.screen && s.screen.type === "wish";
+  G.proceed(s);
+  if (wished) world.endWish();
+  if (s.region !== r) world.setMap(s);
+  else if (!s.over) (world.party(), world.clearStage());
+  render();
+  const f = $("marks").querySelector("button");
+  if (f && !preview && !s.over) f.focus({ preventScroll: true });
+}
+function makeWish() {
+  if (lock || !G.wish(s)) return;
+  lock = true;
+  $("fate").hidden = true;
+  setMode("wish");
+  renderTop();
+  say("");
+  world.wish(s.screen.out, () => ((lock = false), render()));
+}
+$("wishBtn").onclick = makeWish;
 
-  // ---------- golden dust ----------
-  const cv = $("dust"), ctx = cv.getContext("2d");
-  let motes = [], W = 0, H = 0;
-  function sizeDust() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = innerWidth;
-    H = innerHeight;
-    cv.width = W * dpr;
-    cv.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    motes = Array.from({ length: Math.round(Math.min(120, (W * H) / 14000)) }, () => ({
-      x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.4,
-      v: Math.random() * 0.25 + 0.05, p: Math.random() * Math.PI * 2, star: Math.random() < 0.08,
-    }));
-    if (reduced) drawDust(0);
-  }
-  function drawDust(t) {
-    ctx.clearRect(0, 0, W, H);
-    const night = document.documentElement.dataset.theme === "night";
-    for (const m of motes) {
-      if (!reduced) {
-        m.y -= m.v;
-        m.x += Math.sin(t / 2000 + m.p) * 0.15;
-        if (m.y < -10) (m.y = H + 10), (m.x = Math.random() * W);
-      }
-      const a = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 700 + m.p * 3))) * (night ? 0.8 : 0.55);
-      ctx.fillStyle = night ? `rgba(255,214,140,${a})` : `rgba(190,140,60,${a})`;
-      if (m.star) {
-        // a tiny four-pointed star
-        const s2 = m.r * 4;
-        ctx.beginPath();
-        ctx.moveTo(m.x, m.y - s2);
-        ctx.quadraticCurveTo(m.x, m.y, m.x + s2, m.y);
-        ctx.quadraticCurveTo(m.x, m.y, m.x, m.y + s2);
-        ctx.quadraticCurveTo(m.x, m.y, m.x - s2, m.y);
-        ctx.quadraticCurveTo(m.x, m.y, m.x, m.y - s2);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
+// ---------- everything ----------
+function renderTop() {
+  $("gems").textContent = num(s.gems);
+  $("wishBtn").disabled = s.gems < G.WISH || !!s.screen || !!s.over;
+  $("log").innerHTML = s.log.map((l) => `<li class="${l.tone || ""}">${esc(l.text)}</li>`).join("");
+}
+$("logBtn").onclick = () => {
+  const d = $("diary");
+  d.hidden = !d.hidden;
+  $("logBtn").setAttribute("aria-expanded", String(!d.hidden));
+};
+function render() {
+  const sc = s.screen;
+  renderMap();
+  renderTop();
+  renderHand();
+  renderFate();
+  setMode(s.over ? "scene" : !sc ? "map" : sc.type === "battle" ? "battle" : sc.type === "wish" ? "wish" : "scene");
+  if (sc && sc.type === "battle") {
+    renderFoe(sc);
+    renderDial(sc, true);
+    say(sc.last || "Applica un elemento, poi cambia carta per scatenare una reazione.");
+  } else say(sc || s.over ? "" : s.log[0] ? s.log[0].text : "");
+}
 
-  // one loop: dust, plus the autopilot in the tile preview
-  let last = 0;
-  function loop(t) {
-    if (!reduced) drawDust(t);
-    if (preview && !lock && t - last > 900) {
-      last = t;
-      if (s.over) newRun();
-      else play(() => G.auto(s));
-    }
-    requestAnimationFrame(loop);
-  }
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = { 1: "attack", 2: "skill", 3: "burst" }[e.key];
+  if (a) act(a);
+  if (e.key === "Escape" && !$("diary").hidden) $("logBtn").click();
+});
 
-  sizeDust();
-  let wasVertical = vertical();
-  window.addEventListener("resize", () => {
-    sizeDust();
-    if (vertical() !== wasVertical) (wasVertical = vertical()), renderMap();
-  });
-  newRun();
+// look around the map: drag and wheel
+let drag = null;
+$("world").addEventListener("pointerdown", (e) => {
+  if (world.mode !== "map") return;
+  drag = [e.clientX, e.clientY];
+  $("world").setPointerCapture(e.pointerId);
+});
+$("world").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  world.pan(e.clientX - drag[0], e.clientY - drag[1]);
+  drag = [e.clientX, e.clientY];
+});
+for (const t of ["pointerup", "pointercancel"]) $("world").addEventListener(t, () => (drag = null));
+$("world").addEventListener("wheel", (e) => {
+  if (world.mode !== "map") return;
+  e.preventDefault();
+  world.zoom(Math.exp(clampStep(e.deltaY) * 0.0012));
+}, { passive: false });
+const clampStep = (d) => Math.max(-120, Math.min(120, d));
+
+// one loop; when frames stay slow the picture loses resolution, not speed
+let quality = 1, slow = 0, last = 0, turn = 0;
+const size = () => world.resize(Math.min(1.75, window.devicePixelRatio || 1) * quality);
+window.addEventListener("resize", () => (size(), layout()));
+function loop(t) {
+  const dt = last ? (t - last) / 1000 : 0.016;
+  last = t;
+  slow = dt > 0.034 && dt < 0.5 ? slow + dt : Math.max(0, slow - dt * 2);
+  if (slow > 1.5 && quality > 0.5) ((quality *= 0.75), (slow = 0), size());
+  world.frame(dt);
+  placeMarks();
+  if (preview && !lock && t - turn > 700) {
+    turn = t;
+    autoplay();
+  }
   requestAnimationFrame(loop);
-})();
+}
+function autoplay() {
+  if (s.over) return newRun();
+  const sc = s.screen;
+  if (sc && sc.type === "battle") return exchange(sc, () => G.auto(s));
+  if (!sc) return go(G.options(s)[0]);
+  if (sc.type === "event") return (G.auto(s), render());
+  proceed();
+}
+
+size();
+if (preview) world.zoom(0.62);
+newRun();
+requestAnimationFrame(loop);
+// for screenshots and checks
+window.stelle = { get s() { return s; }, get lock() { return lock; }, go, act, render, world, makeWish, proceed };
